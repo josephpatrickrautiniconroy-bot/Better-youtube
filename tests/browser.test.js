@@ -33,6 +33,7 @@ after(() => context?.close());
 
 beforeEach(async () => {
   await settingsPage.evaluate(() => chrome.storage.local.clear());
+  await store({ settings: { channelMax: 2 } });
 });
 
 const store = (data) => settingsPage.evaluate((d) => chrome.storage.local.set(d), data);
@@ -87,7 +88,7 @@ test('settings changes apply to an open page', async () => {
   await waitHidden(page, ['a2', 'a4']);
   await store({ settings: { channelMax: 1 } });
   await waitHidden(page, ['a2', 'a3', 'a4']);
-  await store({ settings: { mode: 'dim' } });
+  await store({ settings: { mode: 'dim', channelMax: 2 } });
   await waitHidden(page, []);
   assert.equal(await page.getAttribute('#card-a4', 'data-byt'), 'dim');
   await store({ settings: { enabled: false } });
@@ -143,7 +144,7 @@ test('tidies suggestions beside a video only when asked', async () => {
   const page = await open(watchPage(FEED), `${HOME}watch?v=zz`);
   await page.waitForTimeout(500);
   assert.equal(await page.locator('[data-byt]').count(), 0);
-  await store({ settings: { onSidebar: true } });
+  await store({ settings: { onSidebar: true, channelMax: 2 } });
   await page.waitForFunction(() => document.querySelectorAll('[data-byt="hide"]').length === 2);
   await page.close();
 });

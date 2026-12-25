@@ -20,12 +20,12 @@
     seenForgetDays: 30,
 
     limitChannels: true,
-    channelMax: 2,
+    channelMax: 1,
 
     limitTopics: true,
-    topicMax: 4,
+    topicMax: 2,
 
-    windowSize: 30, // channel and topic limits apply to each run of this many shown videos
+    windowSize: 60, // channel and topic limits apply to each run of this many shown videos
 
     alwaysShowChannels: [],
     ignoredWords: [],
@@ -46,7 +46,7 @@
   const BREATHER_AFTER = 40;
   const BREATHER_LENGTH = 12;
 
-  // Words too common in titles to count as a topic.
+  // Words too common in titles and channel names to count as a topic.
   const COMMON_WORDS = new Set((
     'a about after again against all almost also always am an and another any anyone anything are around as at away ' +
     'back be became because become been before behind being best better between big bigger biggest both but by ' +
@@ -63,6 +63,8 @@
     'ultimate under until up upload update us use used using ve versus very video videos vlog vs ' +
     'want wanted wants was wasnt watch way ways we week weeks well went were weve what whats when where which while who whole whos why will with without women wont work working works world worst worth would wouldnt wow wrong ' +
     'year years yes yet you youll your youre yours youve ' +
+    'game games gaming gamer react reacts reacted reacting problem problems secret secretly secrets ' +
+    'channel clip clips compilation highlights podcast podcasts tv media studio studios productions news daily ' +
     'hd 4k 8k 60fps audio lyrics lyric subtitles eng sub shorts'
   ).split(' '));
 
@@ -83,10 +85,12 @@
     return ' ' + words(text).map(singular).join(' ') + ' ';
   }
 
-  // Topics in a title: your own topic groups first, then each notable word.
-  function topicsOf(title, settings) {
+  // Topics of a video: your own topic groups first, then each notable word. The
+  // channel name counts too, since "Precision Golf" may never say golf in a title.
+  function topicsOf(video, settings) {
     const topics = new Map();
-    const text = phrase(title);
+    const source = `${video.title} | ${video.channel}`;
+    const text = phrase(source);
     const claimed = new Set();
     for (const group of settings.topicGroups) {
       const hits = group.words.map(phrase).filter((p) => p.trim() && text.includes(p));
@@ -95,11 +99,11 @@
       for (const hit of hits) for (const word of hit.trim().split(' ')) claimed.add(word);
     }
     const ignored = new Set(settings.ignoredWords.flatMap(words).map(singular));
-    for (const word of words(title)) {
+    for (const word of words(source)) {
       const key = singular(word);
       if (word.length < 3 || /^\p{N}+$/u.test(word)) continue;
       if (COMMON_WORDS.has(word) || COMMON_WORDS.has(key) || ignored.has(key) || claimed.has(key)) continue;
-      topics.set('word:' + key, key);
+      if (!topics.has('word:' + key)) topics.set('word:' + key, word);
     }
     return topics;
   }
@@ -176,7 +180,7 @@
 
     return videos.map((video) => {
       const channel = channelKey(video.channel);
-      const topics = video.isList ? new Map() : topicsOf(video.title, settings);
+      const topics = video.isList ? new Map() : topicsOf(video, settings);
       const entry = { channels: new Set(channel ? [channel] : []), topics: new Set(topics.keys()) };
 
       let verdict = judge(video, entry, topics, channel);

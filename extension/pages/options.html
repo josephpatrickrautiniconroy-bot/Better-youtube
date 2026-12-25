@@ -40,11 +40,11 @@
 
     <section class="card">
       <label class="row"><h2>Limit each topic</h2><input type="checkbox" data-setting="limitTopics"></label>
-      <p class="muted">Videos count as the same topic when their titles share a notable word, such as "minecraft".</p>
+      <p class="muted">Videos count as the same topic when their titles or channel names share a notable word, such as "minecraft".</p>
       <label class="numbers">At most <input type="number" data-setting="topicMax"> videos about one topic</label>
       <label class="stack">Your own topics
-        <textarea data-setting="topicGroups" rows="4" placeholder="Golf: golf, pga tour, putting" spellcheck="false"></textarea>
-        <span class="muted">One per line. Groups different words so they share one limit.</span>
+        <textarea data-setting="topicGroups" rows="4" placeholder="Basketball: nba, lebron, playoffs" spellcheck="false"></textarea>
+        <span class="muted">One per line. Groups different words, including names, so they share one limit.</span>
       </label>
       <label class="stack">Words that aren't topics
         <textarea data-setting="ignoredWords" rows="2" placeholder="review, podcast" spellcheck="false"></textarea>

@@ -42,7 +42,7 @@ test('hidden videos do not use up a channel\'s slots', () => {
   const plan = run([
     video({ channel: 'A', progress: 100 }), video({ channel: 'A', progress: 100 }),
     video({ channel: 'A' }), video({ channel: 'A' }), video({ channel: 'A' }),
-  ]);
+  ], { channelMax: 2 });
   assert.deepEqual(reasons(plan), ['watched', 'watched', 'ok', 'ok', 'channel']);
 });
 
@@ -54,8 +54,8 @@ test('limits a topic across different channels', () => {
 });
 
 test('common words, numbers and ignored words are not topics', () => {
-  const settings = core.normalizeSettings({ ignoredWords: ['podcast'] });
-  assert.deepEqual([...core.topicsOf('The BEST Podcasts of 2026 (Official Video)', settings).values()], []);
+  const settings = core.normalizeSettings({ ignoredWords: ['cabin'] });
+  assert.deepEqual([...core.topicsOf({ title: 'The BEST Cabins of 2026 (Official Video)', channel: 'Cabin TV' }, settings).values()], []);
 });
 
 test('topic groups share one limit between different words', () => {
@@ -64,6 +64,13 @@ test('topic groups share one limit between different words', () => {
     { topicMax: 2, topicGroups });
   assert.deepEqual(reasons(plan), ['ok', 'ok', 'topic']);
   assert.equal(plan[2].detail, 'Golf');
+});
+
+test('channel names count towards topics, and reasons use the word as written', () => {
+  const plan = run([video({ channel: 'Precision Golf' }), video({ title: 'Golf at Christmas' }), video({ title: 'Christmas ham' }),
+    video({ title: 'christmas tree' }), video({ channel: 'Backyard Golf' })], { topicMax: 2 });
+  assert.deepEqual(reasons(plan), ['ok', 'ok', 'ok', 'topic', 'topic']);
+  assert.equal(core.describe(plan[3]), 'Enough about "christmas"');
 });
 
 test('always-shown channels skip limits but watched videos still go', () => {
