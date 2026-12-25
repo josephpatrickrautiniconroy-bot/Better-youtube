@@ -22,9 +22,9 @@
   const TITLE = 'h3[title], #video-title';
   const PROGRESS = '[class*="WatchedProgressBarSegment"], ytd-thumbnail-overlay-resume-playback-renderer #progress';
   const OLD_CHANNEL = 'ytd-channel-name #text';
-  const DETAILS = 'yt-content-metadata-view-model';
-  const DETAILS_ROW = '[class*="etadataRow"], [class*="metadata-row"]';
-  const DETAILS_TEXT = '[role="text"]';
+  const CHANNEL_LINK = 'yt-content-metadata-view-model :is(a[href^="/@"], a[href^="/channel/"])';
+  // View counts and dates carry an aria-label ("148 thousand views"); names don't.
+  const CHANNEL_TEXT = 'yt-content-metadata-view-model [role="text"]:not([aria-label])';
 
   function currentSurface() {
     return Object.keys(SURFACES).find((name) => SURFACES[name].matches()) || null;
@@ -35,13 +35,11 @@
       .filter((el) => !el.closest(SKIP_INSIDE) && !el.querySelector(SKIP_CONTAINING));
   }
 
+  // Home page cards link the channel name, sidebar cards show it as plain text.
+  // For collaborations this is the first channel named.
   function readChannel(el) {
-    const old = el.querySelector(OLD_CHANNEL)?.textContent.trim();
-    if (old) return old;
-    // New cards: first row is the channel, second is views and date. With only
-    // one row there is no channel name. For collaborations, use the first name.
-    const rows = el.querySelector(DETAILS)?.querySelectorAll(DETAILS_ROW) || [];
-    return rows.length > 1 ? rows[0].querySelector(DETAILS_TEXT)?.textContent.trim() || '' : '';
+    const name = el.querySelector(OLD_CHANNEL) || el.querySelector(CHANNEL_LINK) || el.querySelector(CHANNEL_TEXT);
+    return name?.textContent.trim() || '';
   }
 
   // Returns null for anything that isn't a video, or hasn't finished loading.

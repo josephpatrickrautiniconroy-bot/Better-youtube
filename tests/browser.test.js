@@ -59,7 +59,7 @@ const FEED = [
   { id: 'a1', title: 'Building a cabin', channel: 'Woods' },
   { id: 'a2', title: 'Finished already', channel: 'Other', progress: 100 },
   { id: 'a3', title: 'Cooking pasta', channel: 'Woods' },
-  { id: 'a4', title: 'Sharpening axes', channel: 'Woods' },
+  { id: 'a4', title: 'Sharpening axes', channel: 'Woods', collab: 'Tools' },
   { id: 'a5', title: 'Jazz piano <basics> & more', channel: 'Keys' },
 ];
 

@@ -3,7 +3,19 @@
 
 const escape = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function card({ id, title, channel, list, progress }) {
+// Home cards put everything on one row with a linked channel name. Sidebar cards,
+// and home cards for collaborations, show the name as plain text.
+function details({ channel, collab }, surface) {
+  const stats = '<span class="ytContentMetadataViewModelMetadataText" role="text" aria-label="148 thousand views">148K</span>' +
+    '<span class="ytContentMetadataViewModelMetadataText" role="text" aria-label="2 days ago">2d ago</span>';
+  const row = (content) => `<div class="ytContentMetadataViewModelMetadataRow" role="group">${content}</div>`;
+  const plain = `<span role="text">${escape(channel)}</span>${collab ? `<span role="text">and ${escape(collab)}</span>` : ''}`;
+  if (surface === 'sidebar') return row(plain) + row(stats);
+  return row((collab ? plain : `<span><span><a href="/@${encodeURIComponent(channel)}">${escape(channel)}</a></span></span>`) + stats);
+}
+
+function card(video, surface) {
+  const { id, title, list, progress } = video;
   const href = `/watch?v=${id}${list ? `&amp;list=${list}` : ''}`;
   const bar = progress
     ? `<yt-thumbnail-overlay-progress-bar-view-model><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar">
@@ -15,13 +27,12 @@ function card({ id, title, channel, list, progress }) {
       <h3 class="ytLockupMetadataViewModelHeadingReset" title="${escape(title)}">
         <a href="${href}" class="ytLockupMetadataViewModelTitle"><span role="text">${escape(title)}</span></a></h3>
       <yt-content-metadata-view-model class="ytContentMetadataViewModelHost">
-        <div class="ytContentMetadataViewModelMetadataRow" role="group"><span class="ytContentMetadataViewModelMetadataText" role="text">${escape(channel)}</span></div>
-        <div class="ytContentMetadataViewModelMetadataRow" role="group"><span role="text" aria-label="148 thousand views">148K</span><span role="text">2d ago</span></div>
+        ${details(video, surface)}
       </yt-content-metadata-view-model>
     </yt-lockup-metadata-view-model></div></yt-lockup-view-model>`;
 }
 
-const item = (video) => `<ytd-rich-item-renderer id="card-${video.id}">${card(video)}</ytd-rich-item-renderer>`;
+const item = (video) => `<ytd-rich-item-renderer id="card-${video.id}">${card(video, 'home')}</ytd-rich-item-renderer>`;
 
 const STYLE = `<style>
   ytd-rich-item-renderer, yt-lockup-view-model { display: block; }
@@ -40,7 +51,7 @@ function homePage(videos) {
 function watchPage(videos) {
   return `<!doctype html><title>Watch</title>${STYLE}
     <ytd-watch-flexy><div id="movie_player"><video></video></div>
-    <div id="secondary">${videos.map(card).join('')}</div></ytd-watch-flexy>`;
+    <div id="secondary">${videos.map((video) => card(video, 'sidebar')).join('')}</div></ytd-watch-flexy>`;
 }
 
 module.exports = { homePage, watchPage, item };
