@@ -1,6 +1,6 @@
 # Better YouTube
 
-A browser extension that cuts repeats on your YouTube home page, stops one channel or topic taking it over, and gives you a Watch later list that fills itself.
+A browser extension that cuts repeats on your YouTube home page, stops one channel or topic taking it over, and gives you a Watch later list that fills itself, and adds controls for the player and the look of the page.
 
 ## What it does
 
@@ -23,6 +23,29 @@ These are added for you, and each can be turned off:
 - Anything you save to YouTube's own Watch later, for example from your phone.
 
 Finished videos come off the list, and a video you remove isn't added again unless you add it yourself. It looks for videos every half hour while YouTube is open.
+
+### The player
+
+A row of buttons sits under every video. Point at one to see what it does and its key.
+
+| | Key |
+| --- | --- |
+| Speed from 0.07x to 16x, slower / normal / faster | `A` `S` `D`, or Ctrl + mouse wheel |
+| Volume | Shift + mouse wheel |
+| Volume boost up to 1000%, and bass | |
+| Repeat the video, or from one point to another | `R`, `[` and `]` |
+| Picture filters: brightness, contrast, color and more | |
+| Cinema mode: fades everything around the video | `X` |
+| Wide player | `Y` |
+| Pop-up player | `U` |
+| Screenshot | `G` |
+| Play a playlist backwards | |
+
+Every key can be changed. The settings also have: a starting speed, volume, quality and player size, a player that stays in a corner while you scroll, stopping videos from playing by themselves, pausing other tabs, avoiding 60 fps or using only H.264.
+
+### The look of YouTube
+
+Color themes, your own colors or CSS, hiding comments, suggestions, chat, end screens, info cards and Shorts, opening Shorts in the normal player, opening descriptions, and newest comments first. These are off until you turn them on.
 
 It only changes what you see. It doesn't change what YouTube recommends, your account or your YouTube history. What it remembers stays in your browser.
 
@@ -57,6 +80,10 @@ There is no build step. Edit a file in `extension`, then press the reload button
 | `extension/src/youtube.js` | Reads your history, subscriptions and Watch later. Fix this if videos stop being added |
 | `extension/src/watchlater.js` | Decides when to look for videos, and finds the channels with the bell on (with `bells.js`) |
 | `extension/src/panel.js`, `panel.css` | The list, its buttons and how they look |
+| `extension/src/player.js`, `player.css` | The buttons under the video, keys, mouse wheel, sound, player sizes |
+| `extension/src/player-page.js` | Quality and video formats, set through YouTube's own player |
+| `extension/src/layout.css` | What gets hidden, cinema mode and player sizes. Fix this if hiding stops working |
+| `extension/src/themes.js` | The color themes |
 | `extension/src/content.css` | How hidden and faded videos look |
 | `extension/pages/` | The popup and settings page |
 

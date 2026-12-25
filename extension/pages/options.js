@@ -13,7 +13,55 @@
     topicGroups: { parse: core.parseTopicGroups, format: core.formatTopicGroups },
   };
 
+  const SHORTCUT_NAMES = {
+    speedDown: 'Slower', speedReset: 'Normal speed', speedUp: 'Faster',
+    loop: 'Repeat on or off', loopStart: 'Repeat from here', loopEnd: 'Repeat until here',
+    cinema: 'Cinema mode', wide: 'Wide player', popup: 'Pop-up player', screenshot: 'Screenshot',
+    filters: 'Picture filters on or off', boostDown: 'Less boost', boostUp: 'More boost', reverse: 'Play playlist backwards',
+  };
+  let shortcuts = {};
+  const shortcutFields = {};
+
+  function showShortcuts() {
+    for (const [action, field] of Object.entries(shortcutFields)) field.value = shortcuts[action];
+  }
+
+  function onShortcut(action, event) {
+    if (event.key === 'Tab' || event.key === 'Escape') return;
+    event.preventDefault();
+    const clear = event.key === 'Backspace' || event.key === 'Delete';
+    const key = clear ? '' : core.keyName(event);
+    if (!key && !clear) return;
+    // A key does one thing, so take it away from whatever had it.
+    const other = key && Object.keys(shortcuts).find((name) => name !== action && shortcuts[name] === key);
+    if (other) shortcuts[other] = '';
+    shortcuts[action] = key;
+    showShortcuts();
+    save().then(() => say(other ? `Saved. "${SHORTCUT_NAMES[other]}" no longer has a key.` : 'Saved'));
+  }
+
+  for (const [action, name] of Object.entries(SHORTCUT_NAMES)) {
+    const label = document.createElement('label');
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.readOnly = true;
+    field.placeholder = 'None';
+    field.dataset.shortcut = action;
+    field.addEventListener('keydown', (event) => onShortcut(action, event));
+    label.append(name, field);
+    document.getElementById('shortcuts').append(label);
+    shortcutFields[action] = field;
+  }
+
+  // Keeps settings that aren't on this page, such as the picture filters.
+  async function save() {
+    await storage.saveSettings({ ...(await storage.loadSettings()), ...read(), shortcuts });
+  }
+
   function show(settings, only = fields) {
+    shortcuts = { ...settings.shortcuts };
+    showShortcuts();
+    document.getElementById('own-colours').hidden = settings.theme !== 'custom';
     for (const field of only) {
       const key = field.dataset.setting;
       if (field.type === 'checkbox') field.checked = settings[key];
@@ -71,8 +119,9 @@
   for (const field of fields) {
     const range = core.RANGES[field.dataset.setting];
     if (range) [field.min, field.max] = range;
+    if (core.DECIMALS.has(field.dataset.setting)) field.step = 'any';
     field.addEventListener('change', async () => {
-      await storage.saveSettings(read());
+      await save();
       show(await storage.loadSettings(), [field]); // shows the value after limits are applied
       say('Saved');
     });

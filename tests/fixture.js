@@ -57,6 +57,46 @@ function watchPage(videos) {
     <div id="secondary">${videos.map((video) => card(video, 'sidebar')).join('')}</div></ytd-watch-flexy>`;
 }
 
+// A watch page with a stand-in player that notes what it's asked to do.
+function playerPage() {
+  return `<!doctype html><html><head><title>Half watched - YouTube</title>
+    <style>body { margin: 0 } ytd-player, ytd-watch-flexy, #below > *, #related, ytd-comments, ytd-playlist-panel-video-renderer { display: block }
+      ytd-player { position: relative; width: 800px; height: 450px } #movie_player { position: relative; width: 100%; height: 100%; overflow: hidden }
+      video { position: absolute; width: 800px; height: 450px; left: 0; top: 0 } .ytp-chrome-bottom { position: absolute; bottom: 0; left: 12px; width: 776px }
+      #comments { height: 3000px }</style></head><body>${MASTHEAD}
+    <input id="search">
+    <ytd-watch-flexy><ytd-player><div id="movie_player"><div class="html5-video-container"><video autoplay></video></div>
+      <div class="ytp-chrome-bottom"><button id="play">Play</button><button class="ytp-next-button">Next</button><button class="ytp-size-button">Size</button></div></div></ytd-player>
+    <div id="below"><ytd-watch-metadata><h1 id="title">Half watched</h1></ytd-watch-metadata><ytd-comments id="comments">Comments</ytd-comments></div>
+    <div id="secondary"><ytd-playlist-panel-renderer><div id="items">
+      ${['one', 'two', 'three'].map((id) => `<ytd-playlist-panel-video-renderer ${id === 'two' ? 'selected' : ''}><a data-id="${id}" href="/watch?v=${id}&amp;list=PL1">${id}</a></ytd-playlist-panel-video-renderer>`).join('')}
+      </div></ytd-playlist-panel-renderer><div id="related">Related</div></div></ytd-watch-flexy>
+    <script>
+      const player = document.querySelector('#movie_player');
+      const video = document.querySelector('video');
+      window.calls = [];
+      window.clicked = [];
+      player.classList.toggle('ad-showing', location.search.includes('ad=1'));
+      player.setVolume = (v) => { calls.push(['volume', v]); video.volume = v / 100; };
+      player.setPlaybackRate = (v) => { video.playbackRate = v; };
+      player.getAvailableQualityLevels = () => ['hd1080', 'hd720', 'large', 'auto'];
+      player.setPlaybackQualityRange = (v) => calls.push(['quality', v]);
+      document.querySelector('#play').onclick = () => video.play();
+      document.querySelector('.ytp-size-button').onclick = () => document.querySelector('ytd-watch-flexy').toggleAttribute('theater');
+      for (const a of document.querySelectorAll('[data-id]')) a.onclick = (e) => { e.preventDefault(); clicked.push(a.dataset.id); };
+      // Recorded clips don't say how long they are until the end has been read.
+      fetch('/clip.webm').then((r) => r.blob()).then(async (blob) => {
+        const url = URL.createObjectURL(blob);
+        const probe = document.createElement('video');
+        probe.src = url;
+        probe.currentTime = 1e6;
+        await new Promise((done) => { probe.onseeked = done; });
+        Object.defineProperty(video, 'duration', { get: () => probe.duration });
+        video.src = url;
+      });
+    </script></body></html>`;
+}
+
 // The data YouTube puts in its own pages, cut down to the parts the extension reads.
 
 const withData = (contents, body = '') =>
@@ -116,4 +156,4 @@ function channelsPage(channels) {
     </script>`;
 }
 
-module.exports = { homePage, watchPage, item, historyPage, uploadsPage, savedPage, channelsPage };
+module.exports = { homePage, watchPage, playerPage, item, historyPage, uploadsPage, savedPage, channelsPage };

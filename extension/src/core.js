@@ -128,6 +128,7 @@
     cinema: 'X', wide: 'Y', popup: 'U', screenshot: 'G',
     filters: '', boostDown: '', boostUp: '', reverse: '',
   };
+  DEFAULTS.shortcuts = SHORTCUTS;
 
   const RANGES = {
     watchedPercent: [5, 100],
@@ -239,6 +240,16 @@
   function clampDecimal(value, [min, max], fallback) {
     const number = value === null || value === '' ? NaN : Number(value);
     return Number.isFinite(number) ? Math.round(Math.min(max, Math.max(min, number)) * 100) / 100 : fallback;
+  }
+
+  // How a key press is written in the shortcut settings, such as "Shift+S". Empty
+  // for keys that only change others.
+  function keyName(event) {
+    if (['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'Dead', 'Unidentified', 'Process'].includes(event.key) || !event.key) return '';
+    const key = event.key === ' ' ? 'Space' : event.key.length === 1 ? event.key.toUpperCase() : event.key;
+    // Symbols such as "[" can need Alt or Shift to type, so only letters and named keys mention Shift.
+    const shift = event.shiftKey && (key.length > 1 || key !== key.toLowerCase());
+    return [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.metaKey && 'Meta', shift && 'Shift', key].filter(Boolean).join('+');
   }
 
   // Turns whatever is in storage into a complete, valid settings object.
@@ -380,7 +391,7 @@
   }
 
   const api = {
-    DEFAULTS, RANGES, DECIMALS, SHORTCUTS, normalizeSettings, parseTopicGroups, formatTopicGroups,
+    DEFAULTS, RANGES, DECIMALS, SHORTCUTS, keyName, normalizeSettings, parseTopicGroups, formatTopicGroups,
     topicsOf, planFeed, describe, pruneHistory,
   };
   root.BetterYT = Object.assign(root.BetterYT || {}, { core: api });

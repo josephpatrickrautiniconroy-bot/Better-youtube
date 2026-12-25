@@ -14,8 +14,13 @@
         <input type="checkbox" data-setting="enabled" aria-label="Better YouTube on or off">
       </div>
       <p class="muted">Changes save as you make them and apply to open YouTube tabs right away.</p>
+      <nav aria-label="Sections">
+        <a href="#feed">Recommendations</a> <a href="#list">Watch later</a> <a href="#player">Player</a> <a href="#look">Look</a> <a href="#data">Data</a>
+      </nav>
       <p id="saved" role="status"></p>
     </header>
+
+    <h2 class="group" id="feed">Recommendations</h2>
 
     <section class="card">
       <label class="row"><h2>Hide videos you've watched</h2><input type="checkbox" data-setting="hideWatched"></label>
@@ -53,6 +58,21 @@
     </section>
 
     <section class="card">
+      <h2>How it works on the page</h2>
+      <label class="numbers">Channel and topic limits apply to every <input type="number" data-setting="windowSize"> videos in a row</label>
+      <label class="row">Tidy the home page <input type="checkbox" data-setting="onHome"></label>
+      <label class="row">Tidy the suggestions next to a video <input type="checkbox" data-setting="onSidebar"></label>
+      <label class="row">What to do with these videos
+        <select data-setting="mode">
+          <option value="hide">Hide them</option>
+          <option value="dim">Fade them and say why</option>
+        </select>
+      </label>
+    </section>
+
+    <h2 class="group" id="list">Watch later</h2>
+
+    <section class="card">
       <label class="row"><h2>Your Watch later list</h2><input type="checkbox" data-setting="watchLater"></label>
       <p class="muted">Open it from the list button at the top of YouTube. Point at any video and press the plus button to add it.</p>
       <label class="row">Add videos I open in a new tab <input type="checkbox" data-setting="addOpened"></label>
@@ -69,18 +89,185 @@
       <p class="muted">Removing a video here doesn't change your YouTube account.</p>
     </section>
 
+    <h2 class="group" id="player">Player</h2>
+
     <section class="card">
-      <h2>How it works on the page</h2>
-      <label class="numbers">Channel and topic limits apply to every <input type="number" data-setting="windowSize"> videos in a row</label>
-      <label class="row">Tidy the home page <input type="checkbox" data-setting="onHome"></label>
-      <label class="row">Tidy the suggestions next to a video <input type="checkbox" data-setting="onSidebar"></label>
-      <label class="row">What to do with these videos
-        <select data-setting="mode">
-          <option value="hide">Hide them</option>
-          <option value="dim">Fade them and say why</option>
+      <h2>Buttons under the video</h2>
+      <label class="row">Show the buttons <input type="checkbox" data-setting="controlBar"></label>
+      <div class="checks">
+        <label><input type="checkbox" data-setting="btnSpeed"> Speed</label>
+        <label><input type="checkbox" data-setting="btnSound"> Volume boost and bass</label>
+        <label><input type="checkbox" data-setting="btnLoop"> Repeat</label>
+        <label><input type="checkbox" data-setting="btnFilters"> Picture filters</label>
+        <label><input type="checkbox" data-setting="btnCinema"> Cinema mode</label>
+        <label><input type="checkbox" data-setting="btnWide"> Wide player</label>
+        <label><input type="checkbox" data-setting="btnPopup"> Pop-up player</label>
+        <label><input type="checkbox" data-setting="btnScreenshot"> Screenshot</label>
+      </div>
+      <p class="muted">In a playlist there is also a button to play it backwards.</p>
+    </section>
+
+    <section class="card">
+      <h2>Speed and volume</h2>
+      <label class="row">Start every video at my speed <input type="checkbox" data-setting="setSpeed"></label>
+      <label class="numbers">My speed: <input type="number" data-setting="defaultSpeed"> x</label>
+      <label class="row">Start every video at my volume <input type="checkbox" data-setting="setVolume"></label>
+      <label class="numbers">My volume: <input type="number" data-setting="defaultVolume"> %</label>
+      <label class="row">Change volume over the video with
+        <select data-setting="wheelVolume">
+          <option value="off">Off</option>
+          <option value="plain">Wheel alone</option>
+          <option value="shift">Shift + wheel</option>
+          <option value="ctrl">Ctrl + wheel</option>
+          <option value="alt">Alt + wheel</option>
+        </select>
+      </label>
+      <label class="row">Change speed over the video with
+        <select data-setting="wheelSpeed">
+          <option value="off">Off</option>
+          <option value="plain">Wheel alone</option>
+          <option value="shift">Shift + wheel</option>
+          <option value="ctrl">Ctrl + wheel</option>
+          <option value="alt">Alt + wheel</option>
+        </select>
+      </label>
+      <label class="numbers">Each step changes volume by <input type="number" data-setting="volumeStep"> %</label>
+      <label class="numbers">Each step changes speed by <input type="number" data-setting="speedStep"> x</label>
+    </section>
+
+    <section class="card">
+      <h2>Quality</h2>
+      <label class="row">Video quality
+        <select data-setting="quality">
+          <option value="auto">Let YouTube choose</option>
+          <option value="highres">Highest available</option>
+          <option value="hd2160">2160p (4K)</option>
+          <option value="hd1440">1440p</option>
+          <option value="hd1080">1080p</option>
+          <option value="hd720">720p</option>
+          <option value="large">480p</option>
+          <option value="medium">360p</option>
+          <option value="small">240p</option>
+          <option value="tiny">144p</option>
+        </select>
+      </label>
+      <label class="row">In full screen
+        <select data-setting="qualityFull">
+          <option value="same">Same as above</option>
+          <option value="highres">Highest available</option>
+          <option value="hd2160">2160p (4K)</option>
+          <option value="hd1440">1440p</option>
+          <option value="hd1080">1080p</option>
+          <option value="hd720">720p</option>
+          <option value="large">480p</option>
+          <option value="medium">360p</option>
+          <option value="small">240p</option>
+          <option value="tiny">144p</option>
+        </select>
+      </label>
+      <p class="muted">If a video doesn't have that quality, it uses the next one down.</p>
+      <label class="row">Avoid 60 frames per second <input type="checkbox" data-setting="no60fps"></label>
+      <label class="row">Only use the H.264 format <input type="checkbox" data-setting="onlyH264"></label>
+      <p class="muted">These two can help on a slow computer or a laptop battery. They apply after you reload YouTube, and H.264 usually stops at 1080p.</p>
+    </section>
+
+    <section class="card">
+      <h2>Starting and stopping</h2>
+      <label class="row">When I open a video
+        <select data-setting="autoplay">
+          <option value="normal">Play it</option>
+          <option value="background">Play it, but not in a background tab</option>
+          <option value="never">Wait until I press play</option>
+        </select>
+      </label>
+      <label class="row">Pause other YouTube tabs when a video starts <input type="checkbox" data-setting="pauseOthers"></label>
+    </section>
+
+    <section class="card">
+      <h2>Player size</h2>
+      <label class="row">Open videos in
+        <select data-setting="playerSize">
+          <option value="normal">YouTube's normal size</option>
+          <option value="theater">Theater mode</option>
+          <option value="wide">Wide player</option>
+        </select>
+      </label>
+      <label class="row">Start in cinema mode, which fades everything around the video <input type="checkbox" data-setting="autoCinema"></label>
+      <label class="row">Keep the video in a corner when I scroll down <input type="checkbox" data-setting="miniOnScroll"></label>
+      <label class="numbers">Corner player width: <input type="number" data-setting="miniWidth"> pixels</label>
+      <label class="row">Corner
+        <select data-setting="miniCorner">
+          <option value="bottom-right">Bottom right</option>
+          <option value="bottom-left">Bottom left</option>
+          <option value="top-right">Top right</option>
+          <option value="top-left">Top left</option>
+        </select>
+      </label>
+      <label class="numbers">Pop-up player width: <input type="number" data-setting="popupWidth"> pixels</label>
+      <label class="row">Screenshots
+        <select data-setting="screenshotTo">
+          <option value="file">Save as a file</option>
+          <option value="clipboard">Copy to the clipboard</option>
         </select>
       </label>
     </section>
+
+    <section class="card">
+      <h2>Keyboard shortcuts</h2>
+      <label class="row">Use keyboard shortcuts while watching <input type="checkbox" data-setting="shortcutsOn"></label>
+      <p class="muted">Click a box and press the keys you want. Press Backspace to clear it. If you pick a key YouTube also uses, yours wins.</p>
+      <div id="shortcuts" class="shortcuts"></div>
+    </section>
+
+    <h2 class="group" id="look">How YouTube looks</h2>
+
+    <section class="card">
+      <h2>Hide distractions</h2>
+      <label class="row">Hide comments <input type="checkbox" data-setting="hideComments"></label>
+      <label class="row">Hide suggested videos next to a video <input type="checkbox" data-setting="hideRelated"></label>
+      <label class="row">Hide live chat <input type="checkbox" data-setting="hideChat"></label>
+      <label class="row">Hide suggestions shown on the video at the end <input type="checkbox" data-setting="hideEndScreens"></label>
+      <label class="row">Hide info cards and channel logos on the video <input type="checkbox" data-setting="hideCards"></label>
+      <label class="row">Hide Shorts <input type="checkbox" data-setting="hideShorts"></label>
+      <label class="row">Open Shorts in the normal player <input type="checkbox" data-setting="shortsAsVideos"></label>
+    </section>
+
+    <section class="card">
+      <h2>On the video page</h2>
+      <label class="row">Open the full description <input type="checkbox" data-setting="expandDescription"></label>
+      <label class="row">Show the newest comments first <input type="checkbox" data-setting="newestComments"></label>
+    </section>
+
+    <section class="card">
+      <h2>Colors</h2>
+      <label class="row">Theme
+        <select data-setting="theme">
+          <option value="off">YouTube's own</option>
+          <option value="black">Black</option>
+          <option value="slate">Slate</option>
+          <option value="ocean">Ocean</option>
+          <option value="forest">Forest</option>
+          <option value="plum">Plum</option>
+          <option value="coffee">Coffee</option>
+          <option value="sunset">Sunset</option>
+          <option value="nord">Nord</option>
+          <option value="rose">Rose (light)</option>
+          <option value="mint">Mint (light)</option>
+          <option value="custom">My own colors</option>
+        </select>
+      </label>
+      <div class="numbers" id="own-colours">
+        <label>Background <input type="color" data-setting="themeBackground"></label>
+        <label>Text <input type="color" data-setting="themeText"></label>
+        <label>Highlights <input type="color" data-setting="themeAccent"></label>
+      </div>
+      <label class="stack">Your own CSS
+        <textarea data-setting="customCss" rows="4" placeholder="ytd-masthead { opacity: 0.9 }" spellcheck="false"></textarea>
+        <span class="muted">For changing anything else on the page. Only paste CSS from someone you trust.</span>
+      </label>
+    </section>
+
+    <h2 class="group" id="data">Data</h2>
 
     <section class="card">
       <h2>Your data</h2>

@@ -33,7 +33,7 @@ html[data-byt-look~="cinema"] :is(#masthead-container, ytd-mini-guide-renderer, 
   opacity: 0.12;
   transition: opacity 0.25s;
 }
-html[data-byt-look~="cinema"] :is(#masthead-container, ytd-mini-guide-renderer, ytd-watch-flexy #secondary, ytd-watch-flexy #below):is(:hover, :focus-within) {
+html[data-byt-look~="cinema"] :is(#masthead-container, ytd-mini-guide-renderer, ytd-watch-flexy #secondary, ytd-watch-flexy #below):is(:hover, :has(:focus-visible)) {
   opacity: 1;
 }
 
