@@ -11,7 +11,7 @@
   const core = root.BetterYT?.core || require('./core.js');
 
   const DAY = 24 * 60 * 60 * 1000;
-  const SOURCES = ['saved', 'unfinished', 'new'];
+  const SOURCES = ['saved', 'opened', 'unfinished', 'new'];
   const MAX_DISMISSED = 5000;
   const MIN_UNFINISHED_SECONDS = 60; // half of a 40-second clip isn't worth coming back to
 
@@ -75,6 +75,14 @@
     return { items: added.items.filter((i) => !drop.has(i.id)), dismissed: dismiss(added, drop, now) };
   }
 
+  // You opened it in a new tab. That's a choice too, so it can come back after
+  // being removed, but unlike saved ones there's a limit on how many are kept.
+  function addOpened(list, video, keep, now) {
+    if (has(list, video.id)) return list;
+    const { [video.id]: _, ...dismissed } = list.dismissed;
+    return addAutomatically({ ...list, dismissed }, [video], 'opened', keep, now);
+  }
+
   function remove(list, id, now) {
     return { items: list.items.filter((i) => i.id !== id), dismissed: dismiss(list, [id], now) };
   }
@@ -116,6 +124,12 @@
     return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
   }
 
+  // "PT1H2M5S" to seconds.
+  function parseDuration(text) {
+    const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(text || '');
+    return match ? (match[1] || 0) * 3600 + (match[2] || 0) * 60 + Number(match[3] || 0) : 0;
+  }
+
   function isUnfinished(video, settings) {
     return video.progress >= settings.unfinishedMin && video.progress < settings.finishedPercent &&
       seconds(video.length) >= MIN_UNFINISHED_SECONDS;
@@ -147,8 +161,8 @@
     const items = list.items.map((item) => {
       const video = seen.get(item.id);
       if (!video || item.id === playingId) return item;
-      // A video you saved after finishing it is one you want to see again, so it stays.
-      const rewatch = item.source === 'saved' && (!item.progress || item.progress >= settings.finishedPercent);
+      // A video you saved or opened after finishing it is one you want to see again, so it stays.
+      const rewatch = (item.source === 'saved' || item.source === 'opened') && (!item.progress || item.progress >= settings.finishedPercent);
       const done = item.done || (settings.removeFinished && !rewatch && video.progress >= settings.finishedPercent);
       return { ...item, progress: video.progress, length: item.length || video.length, done };
     });
@@ -181,7 +195,7 @@
   }
 
   const api = {
-    DAY, VIDEO_ID, normalize, has, save, addAutomatically, remove, restore, move, neighbours, formatLength,
+    DAY, VIDEO_ID, normalize, has, save, addAutomatically, addOpened, remove, restore, move, neighbours, formatLength, parseDuration,
     isUnfinished, noteProgress, clearFinished, syncHistory, pickNew, parseAge,
   };
   root.BetterYT = Object.assign(root.BetterYT || {}, { queue: api });

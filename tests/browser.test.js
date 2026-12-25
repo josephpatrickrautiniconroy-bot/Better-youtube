@@ -19,7 +19,8 @@ before(async () => {
   context = await chromium.launchPersistentContext('', {
     // Set CHROMIUM to use a browser you already have instead of Playwright's own.
     ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM, headless: false } : { channel: 'chromium' }),
-    args: [...(process.env.CHROMIUM ? ['--headless=new'] : []), `--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
+    args: [...(process.env.CHROMIUM ? ['--headless=new'] : []), `--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`,
+      '--host-resolver-rules=MAP www.youtube.com ~NOTFOUND', '--no-proxy-server'], // never the real site
   });
   await context.route('https://www.youtube.com/**', (route) =>
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: pages[new URL(route.request().url()).pathname] ?? html }));
@@ -271,7 +272,9 @@ test('says so when YouTube can\'t be read, and keeps the list', async () => {
 
 test('leaving a video half way puts it on the list', async () => {
   await quiet();
-  const page = await open(watchPage([]), `${HOME}watch?v=${vid('mid')}`);
+  const page = await open(homePage(FEED));
+  html = watchPage([]);
+  await page.goto(`${HOME}watch?v=${vid('mid')}`);
   await play(page, 100, 40);
   await page.waitForTimeout(500);
   await page.evaluate((url) => {
@@ -282,6 +285,41 @@ test('leaving a video half way puts it on the list', async () => {
   const [item] = (await stored('queue')).items;
   assert.deepEqual([item.title, item.channel, item.length, item.source], ['Half watched', 'Someone', '1:40', 'unfinished']);
   assert.ok(item.progress >= 38 && item.progress <= 45, `${item.progress}`);
+  await page.close();
+});
+
+test('opening a video in a background tab adds it once, and that tab stops at its end', async () => {
+  await quiet();
+  await store({ queue: { items: [listed('other')], dismissed: {} } });
+  const page = await open(homePage([{ id: vid('bg'), title: 'Half watched', channel: 'Someone' }]));
+  html = watchPage([]);
+  const [tab] = await Promise.all([context.waitForEvent('page'), page.locator(`#card-${vid('bg')} h3 a`).click({ button: 'middle' })]);
+  // Playwright can't stand in for the first load of a tab opened this way, so load it again.
+  await tab.waitForLoadState().catch(() => {});
+  await tab.reload();
+  assert.deepEqual(await tab.evaluate(() => [location.pathname, history.length]), ['/watch', 1]);
+  await waitList(['bg', 'other']);
+  const [item] = (await stored('queue')).items;
+  assert.deepEqual([item.title, item.channel, item.length, item.source], ['Half watched', 'Someone', '1:40', 'opened']);
+  await page.bringToFront();
+  await page.getByRole('button', { name: 'Your list, 2 videos' }).click();
+  await page.getByRole('button', { name: 'Remove Half watched' }).click();
+  await waitList(['other']);
+  await tab.reload();
+  await tab.waitForTimeout(800);
+  await waitList(['other']);
+  // Its video is on the list with another after it, but this tab was only for this one.
+  await store({ queue: { items: [listed('bg'), listed('other')], dismissed: {} } });
+  await play(tab, 8, 5);
+  await tab.evaluate(() => document.querySelector('video').play());
+  await tab.waitForTimeout(2000);
+  assert.ok(tab.url().includes(vid('bg')) && await tab.evaluate(() => document.querySelector('video').ended));
+  await store({ queue: { items: [listed('other')], dismissed: {} } });
+  // Following a link in the same tab isn't opening a new one.
+  await page.goto(`${HOME}watch?v=${vid('same')}`);
+  await page.waitForTimeout(800);
+  await waitList(['other']);
+  await tab.close();
   await page.close();
 });
 

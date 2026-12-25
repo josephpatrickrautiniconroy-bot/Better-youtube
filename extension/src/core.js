@@ -35,6 +35,8 @@
     addUnfinished: true,
     unfinishedMin: 15, // YouTube reports anything you barely started as 10%
     unfinishedKeep: 15,
+    addOpened: true,
+    openedKeep: 30,
     addNew: true,
     newDays: 7,
     newKeep: 20,
@@ -53,6 +55,7 @@
     windowSize: [5, 200],
     unfinishedMin: [1, 95],
     unfinishedKeep: [1, 200],
+    openedKeep: [1, 200],
     newDays: [1, 60],
     newKeep: [1, 200],
     finishedPercent: [50, 100],

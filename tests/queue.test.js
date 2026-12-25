@@ -23,6 +23,16 @@ test('adds to the top, and removing sticks until you add it yourself', () => {
   assert.deepEqual(ids(queue.save(list, video('a'), NOW)), ['a', 'c', 'b']);
 });
 
+test('opening in a tab adds a video again, but only up to the limit', () => {
+  let list = queue.remove(saved('a', 'b'), vid('a'), NOW);
+  list = queue.addOpened(list, video('a'), 2, NOW);
+  assert.deepEqual(ids(list), ['a', 'b']);
+  assert.equal(queue.addOpened(list, video('b'), 2, NOW), list);
+  list = queue.addOpened(queue.addOpened(list, video('c'), 2, NOW + 1), video('d'), 2, NOW + 2);
+  assert.deepEqual(ids(list), ['d', 'c', 'b']);
+  assert.deepEqual(['PT11M15S', 'PT675S', 'PT1H2M5S', ''].map(queue.parseDuration), [675, 675, 3725, 0]);
+});
+
 test('undo puts a video back where it was', () => {
   const list = saved('a', 'b', 'c');
   const after = queue.restore(queue.remove(list, vid('b'), NOW), list.items[1], 1);

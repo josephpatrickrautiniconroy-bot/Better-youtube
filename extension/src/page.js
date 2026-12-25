@@ -115,12 +115,27 @@
     return { id, title, channel, progress: now?.percent || 0, length: now ? root.BetterYT.queue.formatLength(video.duration) : '' };
   }
 
+  // The video this page was loaded with. This is in the page from the start, even
+  // in a background tab where YouTube hasn't drawn anything yet.
+  function readLoadedPage() {
+    const id = new URLSearchParams(location.search).get('v');
+    const title = document.querySelector('meta[name="title"]')?.content;
+    if (location.pathname !== '/watch' || !id || !title) return null;
+    const { formatLength, parseDuration } = root.BetterYT.queue;
+    return {
+      id,
+      title,
+      channel: document.querySelector('link[itemprop="name"]')?.getAttribute('content') || '',
+      length: formatLength(parseDuration(document.querySelector('meta[itemprop="duration"]')?.content)),
+    };
+  }
+
   function findTopBar() {
     return document.querySelector('ytd-masthead #end');
   }
 
   root.BetterYT.page = {
     currentSurface, findItems, readVideo, readPlayer,
-    findCard, findThumbnail, isPreview, readCard, readPlaying, findTopBar,
+    findCard, findThumbnail, isPreview, readCard, readPlaying, readLoadedPage, findTopBar,
   };
 })(globalThis);

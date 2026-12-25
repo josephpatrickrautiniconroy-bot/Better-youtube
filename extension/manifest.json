@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Better YouTube",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "More variety on your YouTube home page, and a Watch later list that fills itself. You set the limits.",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["storage"],

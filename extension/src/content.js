@@ -199,5 +199,5 @@
     reply({ surface: page.currentSurface(), hidden, peek, listOn: panel.isOn() });
   });
 
-  reload().catch(ignoreReload);
+  reload().then(panel.noteOpened).catch(ignoreReload);
 })();
