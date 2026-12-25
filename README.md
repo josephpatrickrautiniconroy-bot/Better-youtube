@@ -17,6 +17,7 @@ The list button at the top of YouTube opens it. Point at any video and press the
 
 These are added for you, and each can be turned off:
 
+- Videos you open in a new tab.
 - Videos you left half way, on any device, from your YouTube history.
 - New videos from channels with the bell set to **All**. Press **Find my channels** in the list once so it knows which ones.
 - Anything you save to YouTube's own Watch later, for example from your phone.

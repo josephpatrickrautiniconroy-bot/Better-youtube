@@ -51,7 +51,7 @@ function homePage(videos) {
 }
 
 function watchPage(videos) {
-  return `<!doctype html><title>Watch</title>${STYLE}${MASTHEAD}
+  return `<!doctype html><title>Watch</title><meta name="title" content="Half watched"><link itemprop="name" content="Someone"><meta itemprop="duration" content="PT1M40S">${STYLE}${MASTHEAD}
     <ytd-watch-flexy><div id="movie_player"><video></video></div>
     <ytd-watch-metadata><h1>Half watched</h1><ytd-channel-name><span id="text">Someone</span></ytd-channel-name></ytd-watch-metadata>
     <div id="secondary">${videos.map((video) => card(video, 'sidebar')).join('')}</div></ytd-watch-flexy>`;

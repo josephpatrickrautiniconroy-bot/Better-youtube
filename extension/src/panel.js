@@ -7,9 +7,10 @@
 
   const SCAN_HASH = '#better-youtube-bells';
   const OPEN_KEY = 'better-youtube-list-open'; // keeps the panel open as you switch videos in this tab
+  const OPENED_KEY = 'better-youtube-opened'; // the video this tab was opened for
   const UNDO_FOR = 8000;
 
-  const LABELS = { all: 'All', saved: 'Saved', unfinished: 'Unfinished', new: 'New' };
+  const LABELS = { all: 'All', saved: 'Saved', opened: 'Opened', unfinished: 'Unfinished', new: 'New' };
   const ICONS = {
     add: 'M12 5v14M5 12h14',
     added: 'M5 12.5l4.5 4.5L19 7.5',
@@ -142,6 +143,8 @@
   async function onEnded() {
     if (!settings?.enabled || !settings.watchLater || !settings.playNext) return;
     const id = watchLater.playingId();
+    // A tab you opened for one video stops there. You may have the next one in another tab.
+    if (sessionStorage.getItem(OPENED_KEY) === id) return;
     // Inside a YouTube playlist, that playlist decides what comes next.
     if (!queue.has(list, id) || new URLSearchParams(location.search).has('list')) return;
     const { next } = queue.neighbours(list, id);
@@ -183,7 +186,7 @@
   }
 
   function renderItem(item, playing) {
-    const why = { saved: '', unfinished: 'Unfinished', new: 'New' }[item.source];
+    const why = { saved: '', opened: 'Opened in a tab', unfinished: 'Unfinished', new: 'New' }[item.source];
     const current = item.id === playing;
     const row = h('li', { 'data-id': item.id, class: current ? 'current' : null },
       iconButton('drag', `Move ${item.title}. Drag it, or press the up and down arrow keys.`, null, {
@@ -241,6 +244,7 @@
   function emptyText() {
     if (filter === 'unfinished') return settings.addUnfinished ? 'No half-finished videos right now.' : 'Adding half-finished videos is turned off in the settings.';
     if (filter === 'new') return settings.addNew ? 'No new videos right now.' : 'Adding new videos is turned off in the settings.';
+    if (filter === 'opened') return settings.addOpened ? 'Videos you open in a new tab show up here.' : 'Adding videos you open in a new tab is turned off in the settings.';
     return 'Nothing here yet. Point at any video and press the plus button to add it.';
   }
 
@@ -432,6 +436,22 @@
     });
   }
 
+  // A tab with nothing to go back to was opened for this page. Remembering the video
+  // for this tab keeps a reload, or the browser restoring it, from adding it again.
+  async function noteOpened() {
+    const id = watchLater.playingId();
+    if (window.name === 'better-youtube-popup') return; // the pop-up player, see player.js
+    if (!id || history.length > 1 || sessionStorage.getItem(OPENED_KEY) === id) return;
+    if (document.readyState === 'loading') {
+      await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+    }
+    const video = page.readLoadedPage();
+    if (video?.id !== id) return;
+    sessionStorage.setItem(OPENED_KEY, id);
+    if (!isOn() || !settings.addOpened) return;
+    await change((current) => queue.addOpened(current, video, settings.openedKeep, Date.now()));
+  }
+
   let scanned = false;
   function scanIfAsked() {
     if (scanned || !isOn() || location.hash !== SCAN_HASH) return;
@@ -439,5 +459,5 @@
     scanBells().catch(ignoreReload);
   }
 
-  root.BetterYT.panel = { start, refresh, place, noteProgress, noteLeft, scanIfAsked, open: () => setOpen(true), isOn };
+  root.BetterYT.panel = { start, refresh, place, noteProgress, noteLeft, noteOpened, scanIfAsked, open: () => setOpen(true), isOn };
 })(globalThis);
