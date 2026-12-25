@@ -42,6 +42,89 @@
     removeFinished: true,
     finishedPercent: 90,
     playNext: true,
+
+    // Player
+    controlBar: true,
+    btnSpeed: true,
+    btnSound: true,
+    btnLoop: true,
+    btnFilters: true,
+    btnCinema: true,
+    btnWide: true,
+    btnPopup: true,
+    btnScreenshot: true,
+    wheelVolume: 'shift',
+    wheelSpeed: 'ctrl',
+    volumeStep: 5,
+    speedStep: 0.1,
+    setSpeed: false,
+    defaultSpeed: 1,
+    setVolume: false,
+    defaultVolume: 50,
+    quality: 'auto',
+    qualityFull: 'same',
+    no60fps: false,
+    onlyH264: false,
+    autoplay: 'normal',
+    pauseOthers: false,
+    playerSize: 'normal',
+    autoCinema: false,
+    miniOnScroll: false,
+    miniCorner: 'bottom-right',
+    miniWidth: 420,
+    popupWidth: 800,
+    screenshotTo: 'file',
+    filtersOn: true,
+    filterBrightness: 100,
+    filterContrast: 100,
+    filterSaturation: 100,
+    filterHue: 0,
+    filterSepia: 0,
+    filterGrayscale: 0,
+    filterInvert: 0,
+    filterBlur: 0,
+    shortcutsOn: true,
+
+    // How YouTube looks
+    hideComments: false,
+    hideRelated: false,
+    hideChat: false,
+    hideEndScreens: false,
+    hideCards: false,
+    hideShorts: false,
+    shortsAsVideos: false,
+    expandDescription: false,
+    newestComments: false,
+    theme: 'off',
+    themeBackground: '#101820',
+    themeText: '#f2f2f2',
+    themeAccent: '#4fd0be',
+    customCss: '',
+  };
+
+  const WHEEL = ['off', 'plain', 'shift', 'ctrl', 'alt'];
+  const QUALITIES = ['highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
+
+  // Settings that must be one of a few words.
+  const CHOICES = {
+    mode: ['hide', 'dim'],
+    wheelVolume: WHEEL,
+    wheelSpeed: WHEEL,
+    quality: ['auto', ...QUALITIES],
+    qualityFull: ['same', ...QUALITIES],
+    autoplay: ['normal', 'background', 'never'],
+    playerSize: ['normal', 'theater', 'wide'],
+    miniCorner: ['bottom-right', 'bottom-left', 'top-right', 'top-left'],
+    screenshotTo: ['file', 'clipboard'],
+    theme: ['off', 'black', 'slate', 'ocean', 'forest', 'plum', 'coffee', 'rose', 'sunset', 'mint', 'nord', 'custom'],
+  };
+
+  // Keys that YouTube doesn't use itself. An empty string means no key.
+  const SHORTCUTS = {
+    speedDown: 'A', speedReset: 'S', speedUp: 'D',
+    loop: 'R', loopStart: '[', loopEnd: ']',
+    cinema: 'X', wide: 'Y', popup: 'U', screenshot: 'G',
+    filters: '', boostDown: '', boostUp: '', reverse: '',
   };
 
   const RANGES = {
@@ -56,7 +139,22 @@
     newDays: [1, 60],
     newKeep: [1, 200],
     finishedPercent: [50, 100],
+    volumeStep: [1, 25],
+    speedStep: [0.01, 1],
+    defaultSpeed: [0.07, 16],
+    defaultVolume: [0, 100],
+    miniWidth: [240, 1000],
+    popupWidth: [320, 2000],
+    filterBrightness: [0, 300],
+    filterContrast: [0, 300],
+    filterSaturation: [0, 300],
+    filterHue: [0, 360],
+    filterSepia: [0, 100],
+    filterGrayscale: [0, 100],
+    filterInvert: [0, 100],
+    filterBlur: [0, 20],
   };
+  const DECIMALS = new Set(['speedStep', 'defaultSpeed']);
 
   // After this many hidden in a row, let some through. Otherwise YouTube keeps
   // loading more videos forever to fill a page that never gets any longer.
@@ -135,15 +233,29 @@
     return [...new Set(value.filter((v) => typeof v === 'string').map((v) => v.trim()).filter(Boolean))];
   }
 
+  function clampDecimal(value, [min, max], fallback) {
+    const number = value === null || value === '' ? NaN : Number(value);
+    return Number.isFinite(number) ? Math.round(Math.min(max, Math.max(min, number)) * 100) / 100 : fallback;
+  }
+
   // Turns whatever is in storage into a complete, valid settings object.
   function normalizeSettings(raw) {
     const input = raw && typeof raw === 'object' ? raw : {};
     const out = {};
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean') out[key] = typeof input[key] === 'boolean' ? input[key] : fallback;
+      else if (DECIMALS.has(key)) out[key] = clampDecimal(input[key] ?? null, RANGES[key], fallback);
       else if (typeof fallback === 'number') out[key] = clampInt(input[key] ?? null, RANGES[key], fallback);
     }
-    out.mode = input.mode === 'dim' ? 'dim' : 'hide';
+    for (const [key, allowed] of Object.entries(CHOICES)) out[key] = allowed.includes(input[key]) ? input[key] : DEFAULTS[key];
+    for (const key of ['themeBackground', 'themeText', 'themeAccent']) {
+      out[key] = /^#[0-9a-f]{6}$/i.test(input[key]) ? input[key].toLowerCase() : DEFAULTS[key];
+    }
+    out.customCss = typeof input.customCss === 'string' ? input.customCss.slice(0, 50000) : '';
+    out.shortcuts = Object.fromEntries(Object.entries(SHORTCUTS).map(([action, key]) => {
+      const chosen = input.shortcuts?.[action];
+      return [action, typeof chosen === 'string' ? chosen.slice(0, 40) : key];
+    }));
     out.alwaysShowChannels = textList(input.alwaysShowChannels);
     out.ignoredWords = textList(input.ignoredWords);
     out.topicGroups = (Array.isArray(input.topicGroups) ? input.topicGroups : [])
@@ -265,7 +377,7 @@
   }
 
   const api = {
-    DEFAULTS, RANGES, normalizeSettings, parseTopicGroups, formatTopicGroups,
+    DEFAULTS, RANGES, DECIMALS, SHORTCUTS, normalizeSettings, parseTopicGroups, formatTopicGroups,
     topicsOf, planFeed, describe, pruneHistory,
   };
   root.BetterYT = Object.assign(root.BetterYT || {}, { core: api });

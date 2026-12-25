@@ -1,0 +1,96 @@
+/* Changes to YouTube's own layout. player.js switches each one on by adding a
+   word to data-byt-look on the page. When YouTube changes and something stops
+   being hidden, fix the selector here. */
+
+html[data-byt-look~="hideComments"] ytd-watch-flexy :is(#comments, #comments-button, #comment-teaser),
+html[data-byt-look~="hideRelated"] ytd-watch-flexy #related,
+html[data-byt-look~="hideChat"] :is(#chat, #chat-container, ytd-live-chat-frame),
+html[data-byt-look~="hideEndScreens"] #movie_player :is(.ytp-ce-element, .ytp-endscreen-content, .html5-endscreen, .ytp-fullscreen-grid),
+html[data-byt-look~="hideCards"] #movie_player :is(.ytp-cards-button, .ytp-cards-teaser, .ytp-iv-player-content, .iv-branding, .annotation),
+html[data-byt-look~="hideShorts"] :is(
+  ytd-reel-shelf-renderer,
+  ytd-rich-shelf-renderer[is-shorts],
+  ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+  grid-shelf-view-model:has(a[href^="/shorts/"]),
+  ytd-guide-entry-renderer:has(a[href^="/shorts"]),
+  ytd-guide-entry-renderer:has(a[title="Shorts"]),
+  ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]),
+  ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+  ytd-rich-item-renderer:has(a[href^="/shorts/"]),
+  ytd-video-renderer:has(a[href^="/shorts/"]),
+  ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+  ytd-compact-video-renderer:has(a[href^="/shorts/"])
+) {
+  display: none !important;
+}
+
+/* Cinema mode: everything but the video fades, and comes back when you point at it. */
+html[data-byt-look~="cinema"],
+html[data-byt-look~="cinema"] :is(body, ytd-app) {
+  background: #000 !important;
+}
+html[data-byt-look~="cinema"] :is(#masthead-container, ytd-mini-guide-renderer, ytd-watch-flexy #secondary, ytd-watch-flexy #below) {
+  opacity: 0.12;
+  transition: opacity 0.25s;
+}
+html[data-byt-look~="cinema"] :is(#masthead-container, ytd-mini-guide-renderer, ytd-watch-flexy #secondary, ytd-watch-flexy #below):is(:hover, :focus-within) {
+  opacity: 1;
+}
+
+/* Wide player: YouTube's theater mode, as tall as the window. */
+html[data-byt-look~="wide"] ytd-watch-flexy[theater]:not([fullscreen]) :is(#full-bleed-container, #player-full-bleed-container) {
+  height: calc(100vh - 56px) !important;
+  max-height: none !important;
+}
+
+/* Mini player and pop-up player: the video leaves its place on the page. */
+html:is([data-byt-look~="mini"], [data-byt-look~="popup"]) #movie_player {
+  position: fixed !important;
+  z-index: 2100 !important;
+  background: #000;
+}
+html:is([data-byt-look~="mini"], [data-byt-look~="popup"]) #movie_player .html5-video-container {
+  width: 100% !important;
+  height: 100% !important;
+}
+html:is([data-byt-look~="mini"], [data-byt-look~="popup"]) #movie_player video {
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+}
+html:is([data-byt-look~="mini"], [data-byt-look~="popup"]) #movie_player .ytp-chrome-bottom {
+  left: 12px !important;
+  width: calc(100% - 24px) !important;
+}
+
+html[data-byt-look~="mini"] #movie_player {
+  width: var(--byt-mini-width) !important;
+  height: calc(var(--byt-mini-width) * 9 / 16) !important;
+  border-radius: 10px;
+  box-shadow: 0 6px 28px rgb(0 0 0 / 0.5);
+}
+html[data-byt-corner^="bottom"] { --byt-mini-top: auto; --byt-mini-bottom: 20px; }
+html[data-byt-corner^="top"] { --byt-mini-top: 72px; --byt-mini-bottom: auto; }
+html[data-byt-corner$="right"] { --byt-mini-left: auto; --byt-mini-right: 20px; }
+html[data-byt-corner$="left"] { --byt-mini-left: 20px; --byt-mini-right: auto; }
+html[data-byt-look~="mini"] #movie_player {
+  inset: var(--byt-mini-top) var(--byt-mini-right) var(--byt-mini-bottom) var(--byt-mini-left) !important;
+}
+
+html[data-byt-look~="popup"] #movie_player {
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+}
+html[data-byt-look~="popup"], html[data-byt-look~="popup"] body { overflow: hidden !important; }
+html[data-byt-look~="popup"] :is(#masthead-container, #guide, ytd-mini-guide-renderer, ytd-watch-flexy #secondary, ytd-watch-flexy #below),
+html[data-byt-look~="popup"] > body > better-youtube {
+  display: none !important;
+}
+
+html[data-byt-look~="reversed"] ytd-playlist-panel-renderer #items {
+  display: flex !important;
+  flex-direction: column-reverse;
+}
