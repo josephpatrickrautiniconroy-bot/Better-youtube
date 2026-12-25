@@ -418,17 +418,19 @@
 
   // A dark theme on a light YouTube (or the other way) needs YouTube's own switch
   // too, or its icons stay the wrong colour. Put back when the theme is turned off.
-  let darkBefore = null;
+  let before = null; // which of the two marks YouTube itself had put on the page
   function applyDark(html) {
     const colours = isOn() && themes.colours(settings);
-    if (colours) {
-      darkBefore ??= html.hasAttribute('dark');
-      const dark = themes.isDark(colours[0]);
-      if (html.hasAttribute('dark') !== dark) html.toggleAttribute('dark', dark);
-    } else if (darkBefore !== null) {
-      html.toggleAttribute('dark', darkBefore);
-      darkBefore = null;
+    if (!colours && !before) return;
+    before ??= { dark: html.hasAttribute('dark'), light: html.hasAttribute('light') };
+    const dark = colours && themes.isDark(colours[0]);
+    const wanted = colours ? { dark, light: !dark } : before;
+    for (const [name, on] of Object.entries(wanted)) {
+      if (html.hasAttribute(name) !== on) html.toggleAttribute(name, on);
     }
+    if (!colours) before = null;
+    // Our own buttons follow along, including the ones panel.js drew earlier.
+    for (const host of document.querySelectorAll('better-youtube')) host.toggleAttribute('data-dark', html.hasAttribute('dark'));
   }
 
   function goToShortsAsVideo() {
@@ -736,7 +738,7 @@
       if (isOn()) applyLate();
       const wanted = isOn() && settings.controlBar && onWatch() && !isPopup;
       if (wanted ? tools.host.nextElementSibling?.localName !== 'ytd-watch-metadata' : tools.host.isConnected) renderTools();
-      if (isOn() && (!style.isConnected || darkBefore !== null)) applyLook();
+      if (isOn() && (!style.isConnected || before)) applyLook();
     }, 200);
   }
 

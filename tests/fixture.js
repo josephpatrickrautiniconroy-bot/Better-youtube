@@ -59,7 +59,7 @@ function watchPage(videos) {
 
 // A watch page with a stand-in player that notes what it's asked to do.
 function playerPage() {
-  return `<!doctype html><html><head><title>Half watched - YouTube</title>
+  return `<!doctype html><html light><head><title>Half watched - YouTube</title>
     <style>body { margin: 0 } ytd-player, ytd-watch-flexy, #below > *, #related, ytd-comments, ytd-playlist-panel-video-renderer { display: block }
       ytd-player { position: relative; width: 800px; height: 450px } #movie_player { position: relative; width: 100%; height: 100%; overflow: hidden }
       video { position: absolute; width: 800px; height: 450px; left: 0; top: 0 } .ytp-chrome-bottom { position: absolute; bottom: 0; left: 12px; width: 776px }

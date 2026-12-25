@@ -40,6 +40,9 @@
       'text-primary': text,
       'text-secondary': mix(70),
       'text-disabled': mix(45),
+      'inverted-background': text,
+      'inverted-background-hover': mix(85),
+      'text-primary-inverse': background,
       'call-to-action': accent,
       outline: mix(20),
     };
@@ -69,7 +72,14 @@
     ];
     return `html, html[dark], [dark], ytd-app, ytd-masthead { ${rules.join(' ')} }
 html, body, ytd-app { background: ${background} !important; }
-#background.ytd-masthead, #frosted-glass.ytd-app { background: ${background} !important; }`;
+#background.ytd-masthead, #frosted-glass.ytd-app { background: ${background} !important; }
+.ytSpecButtonShapeNextMono.ytSpecButtonShapeNextFilled { background: ${text} !important; color: ${background} !important; }
+.ytChipShapeActive { background: ${text} !important; }
+.ytChipShapeActive, .ytChipShapeActive * { color: ${background} !important; }
+.ytSearchboxComponentInputBox { background: ${background} !important; border-color: ${mix(25)} !important; color: ${text} !important; }
+.ytSearchboxComponentInputBox input { color: ${text} !important; }
+.ytSearchboxComponentSearchButton { background: ${mix(11)} !important; border-color: ${mix(25)} !important; color: ${text} !important; }
+.ytAttributedStringLinkInheritColor { color: inherit !important; }`;
   }
 
   const api = { THEMES, colours, isDark, css };

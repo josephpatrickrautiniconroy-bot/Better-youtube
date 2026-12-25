@@ -180,7 +180,8 @@ test('cinema mode, filters, wide player and hidden parts', async () => {
   assert.equal(await css('#related', 'display'), 'none');
   assert.equal(await css('body', 'backgroundColor'), 'rgb(11, 29, 46)');
   assert.equal(await css('#title', 'letterSpacing'), '3px');
-  assert.ok(await page.evaluate(() => document.documentElement.hasAttribute('dark')));
+  const marks = () => page.evaluate(() => ['dark', 'light'].map((name) => document.documentElement.hasAttribute(name)));
+  assert.deepEqual(await marks(), [true, false]);
   await page.getByRole('button', { name: /Cinema mode/ }).click();
   await page.mouse.move(5, 300);
   await until(page, 'getComputedStyle(document.querySelector("#below")).opacity < 0.2');
@@ -200,7 +201,7 @@ test('cinema mode, filters, wide player and hidden parts', async () => {
   await until(page, '!document.documentElement.hasAttribute("data-byt-look")');
   assert.equal(await css('#comments', 'display'), 'block');
   assert.equal(await css('video', 'filter'), 'none');
-  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('dark')), false);
+  assert.deepEqual(await marks(), [false, true]);
   assert.equal(await page.locator('better-youtube[data-part="tools"]').count(), 0);
   await page.close();
 });
