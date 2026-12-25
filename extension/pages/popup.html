@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Better YouTube</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="popup">
+    <label class="row"><h1>Better YouTube</h1><input type="checkbox" id="enabled"></label>
+    <p id="summary" role="status"></p>
+    <ul id="hidden-list" hidden></ul>
+    <div class="row">
+      <button id="peek" type="button" hidden></button>
+      <button id="settings" type="button">Settings</button>
+    </div>
+  </main>
+  <script src="../src/core.js"></script>
+  <script src="../src/storage.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

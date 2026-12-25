@@ -1,0 +1,252 @@
+// Decides which videos to hide. No browser or page access in here, so it can be
+// tested with plain Node (see tests/core.test.js).
+(function (root) {
+  'use strict';
+
+  const DAY = 24 * 60 * 60 * 1000;
+
+  // Every setting, its default, and the range it accepts.
+  const DEFAULTS = {
+    enabled: true,
+    mode: 'hide', // 'hide' removes a video, 'dim' greys it out and says why
+    onHome: true,
+    onSidebar: false,
+
+    hideWatched: true,
+    watchedPercent: 70,
+
+    hideSeen: true,
+    seenLimit: 3,
+    seenForgetDays: 30,
+
+    limitChannels: true,
+    channelMax: 2,
+
+    limitTopics: true,
+    topicMax: 4,
+
+    windowSize: 30, // channel and topic limits apply to each run of this many shown videos
+
+    alwaysShowChannels: [],
+    ignoredWords: [],
+    topicGroups: [], // [{ name: 'Golf', words: ['golf', 'pga tour'] }]
+  };
+
+  const RANGES = {
+    watchedPercent: [5, 100],
+    seenLimit: [1, 50],
+    seenForgetDays: [1, 365],
+    channelMax: [1, 50],
+    topicMax: [1, 50],
+    windowSize: [5, 200],
+  };
+
+  // After this many hidden in a row, let some through. Otherwise YouTube keeps
+  // loading more videos forever to fill a page that never gets any longer.
+  const BREATHER_AFTER = 40;
+  const BREATHER_LENGTH = 12;
+
+  // Words too common in titles to count as a topic.
+  const COMMON_WORDS = new Set((
+    'a about after again against all almost also always am an and another any anyone anything are around as at away ' +
+    'back be became because become been before behind being best better between big bigger biggest both but by ' +
+    'came can cannot cant come coming could couldnt crazy day days did didnt different do does doesnt doing done dont down during ' +
+    'each easy edition end ending entire episode ep etc even ever every everyone everything ' +
+    'explained extended far fast favorite favourite feat few final finally find first five for found four free from ft full ' +
+    'gave get gets getting give go goes going gone gonna good got great guide had happen happened happens hard has have having he hed her here heres him his hour hours how huge ' +
+    'i if ill im in inside insane instead into is isnt it its ive just keep know last latest least left less let lets life like little live ll long look looking lot ' +
+    'made make makes making man many may me mean men might mine minute minutes month months more most much must my myself ' +
+    'need needs never new next no nobody not nothing now of off official ok old on once one only or other our out over own ' +
+    'part people perfect person place put ranked ranking re really real reaction reason reasons right ' +
+    'said same saw say says second seconds see seen seriously she should shouldnt show side since six so some someone something still stop such super ' +
+    'take taken takes talk tell ten than thank that thats the their them then there these they theyre thing things think this those though thought three through time times tips to today together told too took top total trailer tried tries truth try trying turn two ' +
+    'ultimate under until up upload update us use used using ve versus very video videos vlog vs ' +
+    'want wanted wants was wasnt watch way ways we week weeks well went were weve what whats when where which while who whole whos why will with without women wont work working works world worst worth would wouldnt wow wrong ' +
+    'year years yes yet you youll your youre yours youve ' +
+    'hd 4k 8k 60fps audio lyrics lyric subtitles eng sub shorts'
+  ).split(' '));
+
+  function normalizeText(text) {
+    return String(text || '').normalize('NFKC').toLowerCase().replace(/['’`]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  // "Cats" and "cat" count as the same topic.
+  function singular(word) {
+    return word.length > 4 && /[^su]s$/.test(word) && !word.endsWith('is') ? word.slice(0, -1) : word;
+  }
+
+  function words(text) {
+    return normalizeText(text).match(/[\p{L}\p{N}]+/gu) || [];
+  }
+
+  function phrase(text) {
+    return ' ' + words(text).map(singular).join(' ') + ' ';
+  }
+
+  // Topics in a title: your own topic groups first, then each notable word.
+  function topicsOf(title, settings) {
+    const topics = new Map();
+    const text = phrase(title);
+    const claimed = new Set();
+    for (const group of settings.topicGroups) {
+      const hits = group.words.map(phrase).filter((p) => p.trim() && text.includes(p));
+      if (!hits.length) continue;
+      topics.set('group:' + normalizeText(group.name), group.name);
+      for (const hit of hits) for (const word of hit.trim().split(' ')) claimed.add(word);
+    }
+    const ignored = new Set(settings.ignoredWords.flatMap(words).map(singular));
+    for (const word of words(title)) {
+      const key = singular(word);
+      if (word.length < 3 || /^\p{N}+$/u.test(word)) continue;
+      if (COMMON_WORDS.has(word) || COMMON_WORDS.has(key) || ignored.has(key) || claimed.has(key)) continue;
+      topics.set('word:' + key, key);
+    }
+    return topics;
+  }
+
+  function clampInt(value, [min, max], fallback) {
+    const n = Math.round(Number(value));
+    return value === '' || value === null || !Number.isFinite(n) ? fallback : Math.min(max, Math.max(min, n));
+  }
+
+  function textList(value) {
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.filter((v) => typeof v === 'string').map((v) => v.trim()).filter(Boolean))];
+  }
+
+  // Turns whatever is in storage into a complete, valid settings object.
+  function normalizeSettings(raw) {
+    const input = raw && typeof raw === 'object' ? raw : {};
+    const out = {};
+    for (const [key, fallback] of Object.entries(DEFAULTS)) {
+      if (typeof fallback === 'boolean') out[key] = typeof input[key] === 'boolean' ? input[key] : fallback;
+      else if (typeof fallback === 'number') out[key] = clampInt(input[key] ?? null, RANGES[key], fallback);
+    }
+    out.mode = input.mode === 'dim' ? 'dim' : 'hide';
+    out.alwaysShowChannels = textList(input.alwaysShowChannels);
+    out.ignoredWords = textList(input.ignoredWords);
+    out.topicGroups = (Array.isArray(input.topicGroups) ? input.topicGroups : [])
+      .map((g) => ({ name: String(g?.name || '').trim(), words: textList(g?.words) }))
+      .filter((g) => g.name && g.words.length);
+    return out;
+  }
+
+  // The settings page edits topic groups as lines of "Name: word, word".
+  function parseTopicGroups(text) {
+    return String(text).split('\n').map((line) => {
+      const colon = line.indexOf(':');
+      const name = (colon < 0 ? line : line.slice(0, colon)).trim();
+      const list = colon < 0 ? [name] : line.slice(colon + 1).split(',');
+      return { name, words: textList(list) };
+    }).filter((g) => g.name && g.words.length);
+  }
+
+  function formatTopicGroups(groups) {
+    return groups.map((g) => `${g.name}: ${g.words.join(', ')}`).join('\n');
+  }
+
+  function channelKey(name) {
+    return normalizeText(name).replace(/^@/, '');
+  }
+
+  // Is any of `keys` already used `max` times in the most recent shown videos?
+  function overLimit(recent, field, keys, max) {
+    for (const key of keys) {
+      let count = 0;
+      for (const video of recent) if (video[field].has(key)) count++;
+      if (count >= max) return key;
+    }
+    return null;
+  }
+
+  /**
+   * Decide what to do with each video, in page order. The answer for one video
+   * depends only on the ones above it, so nothing changes as more load below.
+   *
+   * videos:  [{ id, title, channel, progress, isList }]
+   * history: { seen: { id: [count, lastTime] }, watched: { id: [percent, lastTime] } }
+   * Returns one { hide, reason, detail } per video.
+   */
+  function planFeed(videos, history, settings, now) {
+    const alwaysShow = new Set(settings.alwaysShowChannels.map(channelKey));
+    const onPage = new Set();
+    const shown = [];
+    let hiddenInARow = 0;
+    let breather = 0;
+
+    return videos.map((video) => {
+      const channel = channelKey(video.channel);
+      const topics = video.isList ? new Map() : topicsOf(video.title, settings);
+      const entry = { channels: new Set(channel ? [channel] : []), topics: new Set(topics.keys()) };
+
+      let verdict = judge(video, entry, topics, channel);
+      onPage.add(video.id);
+
+      if (verdict.hide && breather > 0) {
+        breather--;
+        verdict = { hide: false, reason: 'breather', detail: '' };
+      }
+      if (verdict.hide) {
+        if (++hiddenInARow >= BREATHER_AFTER) {
+          breather = BREATHER_LENGTH;
+          hiddenInARow = 0;
+        }
+      } else {
+        hiddenInARow = 0;
+        shown.push(entry);
+      }
+      return verdict;
+    });
+
+    function judge(video, entry, topics, channel) {
+      const hide = (reason, detail) => ({ hide: true, reason, detail });
+
+      if (settings.hideWatched && !video.isList) {
+        const percent = Math.max(video.progress || 0, history.watched[video.id]?.[0] || 0);
+        if (percent >= settings.watchedPercent) return hide('watched', `${Math.round(percent)}%`);
+      }
+      if (onPage.has(video.id)) return hide('duplicate', '');
+      if (alwaysShow.has(channel)) return { hide: false, reason: '', detail: '' };
+
+      if (settings.hideSeen) {
+        const [count, last] = history.seen[video.id] || [0, 0];
+        if (count >= settings.seenLimit && now - last < settings.seenForgetDays * DAY) return hide('seen', `${count}`);
+      }
+      const recent = shown.slice(Math.max(0, shown.length - (settings.windowSize - 1)));
+      if (settings.limitChannels && overLimit(recent, 'channels', entry.channels, settings.channelMax)) {
+        return hide('channel', video.channel);
+      }
+      if (settings.limitTopics) {
+        const topic = overLimit(recent, 'topics', entry.topics, settings.topicMax);
+        if (topic) return hide('topic', topics.get(topic));
+      }
+      return { hide: false, reason: '', detail: '' };
+    }
+  }
+
+  function describe(verdict) {
+    switch (verdict.reason) {
+      case 'watched': return `Watched ${verdict.detail}`;
+      case 'duplicate': return 'Already on this page';
+      case 'seen': return `Shown to you ${verdict.detail} times`;
+      case 'channel': return `Enough from ${verdict.detail}`;
+      case 'topic': return `Enough about "${verdict.detail}"`;
+      default: return '';
+    }
+  }
+
+  // Keep only the most recently updated entries so storage can't grow forever.
+  function pruneHistory(map, max) {
+    const entries = Object.entries(map);
+    if (entries.length <= max) return map;
+    entries.sort((a, b) => b[1][1] - a[1][1]);
+    return Object.fromEntries(entries.slice(0, max));
+  }
+
+  const api = {
+    DEFAULTS, RANGES, normalizeSettings, parseTopicGroups, formatTopicGroups,
+    topicsOf, planFeed, describe, pruneHistory,
+  };
+  root.BetterYT = Object.assign(root.BetterYT || {}, { core: api });
+  if (typeof module !== 'undefined') module.exports = api;
+})(globalThis);

@@ -1,0 +1,37 @@
+[data-byt="hide"] {
+  display: none !important;
+}
+
+[data-byt="dim"] {
+  position: relative;
+}
+
+[data-byt="dim"] > * {
+  opacity: 0.25;
+  transition: opacity 0.15s;
+}
+
+[data-byt="dim"]:hover > * {
+  opacity: 1;
+}
+
+[data-byt="dim"]::after {
+  content: attr(data-byt-why);
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  max-width: calc(100% - 40px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #111;
+  color: #fff;
+  font: 500 12px/1.4 Roboto, Arial, sans-serif;
+  pointer-events: none;
+}
+
+/* YouTube gives the first video of each row a different margin. Once videos are
+   hidden the rows shift, so every video needs the same one. */
+html[data-byt-active] ytd-browse[page-subtype="home"] ytd-rich-item-renderer[rendered-from-rich-grid][is-in-first-column] {
+  margin-left: calc(var(--ytd-rich-grid-item-margin, 16px) / 2) !important;
+}

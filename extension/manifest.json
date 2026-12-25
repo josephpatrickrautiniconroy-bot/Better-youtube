@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Better YouTube",
+  "version": "0.1.0",
+  "description": "Fewer repeats and more variety on your YouTube home page. Set how much one channel or topic can take over.",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Better YouTube",
+    "default_popup": "pages/popup.html",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png" }
+  },
+  "options_ui": { "page": "pages/options.html", "open_in_tab": true },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["src/core.js", "src/storage.js", "src/page.js", "src/content.js"],
+      "css": ["src/content.css"],
+      "run_at": "document_start"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "better-youtube@josephpatrickrautiniconroy-bot.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    },
+    "gecko_android": { "strict_min_version": "142.0" }
+  }
+}

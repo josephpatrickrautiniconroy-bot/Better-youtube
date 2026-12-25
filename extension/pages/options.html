@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Better YouTube settings</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="settings">
+    <header>
+      <div class="row">
+        <h1>Better YouTube settings</h1>
+        <input type="checkbox" data-setting="enabled" aria-label="Better YouTube on or off">
+      </div>
+      <p class="muted">Changes save as you make them and apply to open YouTube tabs right away.</p>
+      <p id="saved" role="status"></p>
+    </header>
+
+    <section class="card">
+      <label class="row"><h2>Hide videos you've watched</h2><input type="checkbox" data-setting="hideWatched"></label>
+      <label class="numbers">Counts as watched after <input type="number" data-setting="watchedPercent"> % of the video</label>
+    </section>
+
+    <section class="card">
+      <label class="row"><h2>Hide videos you keep being shown</h2><input type="checkbox" data-setting="hideSeen"></label>
+      <p class="muted">For videos you've scrolled past again and again without clicking. Reloading within half an hour counts as one time.</p>
+      <label class="numbers">Hide after being shown <input type="number" data-setting="seenLimit"> times</label>
+      <label class="numbers">Give it another chance after <input type="number" data-setting="seenForgetDays"> days</label>
+    </section>
+
+    <section class="card">
+      <label class="row"><h2>Limit each channel</h2><input type="checkbox" data-setting="limitChannels"></label>
+      <label class="numbers">At most <input type="number" data-setting="channelMax"> videos from one channel</label>
+      <label class="stack">Channels to never limit
+        <textarea data-setting="alwaysShowChannels" rows="3" placeholder="One channel name per line" spellcheck="false"></textarea>
+        <span class="muted">Only watched videos and duplicates from these are hidden.</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <label class="row"><h2>Limit each topic</h2><input type="checkbox" data-setting="limitTopics"></label>
+      <p class="muted">Videos count as the same topic when their titles share a notable word, such as "minecraft".</p>
+      <label class="numbers">At most <input type="number" data-setting="topicMax"> videos about one topic</label>
+      <label class="stack">Your own topics
+        <textarea data-setting="topicGroups" rows="4" placeholder="Golf: golf, pga tour, putting" spellcheck="false"></textarea>
+        <span class="muted">One per line. Groups different words so they share one limit.</span>
+      </label>
+      <label class="stack">Words that aren't topics
+        <textarea data-setting="ignoredWords" rows="2" placeholder="review, podcast" spellcheck="false"></textarea>
+        <span class="muted">Separate with commas. Add a word here if it hides videos that have nothing in common.</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>How it works on the page</h2>
+      <label class="numbers">Channel and topic limits apply to every <input type="number" data-setting="windowSize"> videos in a row</label>
+      <label class="row">Tidy the home page <input type="checkbox" data-setting="onHome"></label>
+      <label class="row">Tidy the suggestions next to a video <input type="checkbox" data-setting="onSidebar"></label>
+      <label class="row">What to do with these videos
+        <select data-setting="mode">
+          <option value="hide">Hide them</option>
+          <option value="dim">Fade them and say why</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>Your data</h2>
+      <p class="muted" id="history-size"></p>
+      <p class="muted">This stays in your browser and is never sent anywhere. Clearing it doesn't touch your YouTube history.</p>
+      <div class="numbers">
+        <button id="clear-history" type="button">Clear what it remembers</button>
+        <button id="reset-settings" type="button">Reset all settings</button>
+      </div>
+    </section>
+  </main>
+  <script src="../src/core.js"></script>
+  <script src="../src/storage.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

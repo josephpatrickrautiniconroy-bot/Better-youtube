@@ -1,0 +1,46 @@
+# Better YouTube
+
+A browser extension that cuts repeats on your YouTube home page and stops one channel or topic taking it over.
+
+## What it does
+
+- Hides videos you've already watched.
+- Hides videos you keep being shown but never click.
+- Limits how many videos one channel can have on your home page.
+- Limits how many videos about one topic you get.
+
+Click the extension's icon to see what was hidden and why. Every limit can be changed or turned off in its settings.
+
+It only changes what you see. It doesn't change what YouTube recommends, your account or your YouTube history. What it remembers stays in your browser.
+
+## Install
+
+First download and unzip `better-youtube.zip`, or use the `extension` folder in this repository. Keep the folder where it is afterwards, because the browser loads the extension from there.
+
+**Opera, Chrome, Edge, Brave**
+
+1. Open `opera://extensions` (or `chrome://extensions`, `edge://extensions`, `brave://extensions`).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and choose the folder that contains `manifest.json`.
+4. Reload any YouTube tabs you already had open.
+
+**Firefox (140 or newer)**
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on** and choose `manifest.json`.
+
+Firefox removes temporary add-ons when it closes. A permanent install needs the extension to be signed by Mozilla, which isn't set up yet.
+
+## Change it yourself
+
+There is no build step. Edit a file in `extension`, then press the reload button on the extensions page and refresh YouTube.
+
+| File | What it's for |
+| --- | --- |
+| `extension/src/core.js` | The rules for what gets hidden, the default settings, and the list of words that don't count as topics |
+| `extension/src/page.js` | How videos are found on the page. Fix this if YouTube changes its layout |
+| `extension/src/content.js` | Applies the rules and records what you've seen and watched |
+| `extension/src/content.css` | How hidden and faded videos look |
+| `extension/pages/` | The popup and settings page |
+
+To run the tests: `npm install`, `npx playwright install chromium`, then `npm test` and `npm run test:browser`. `npm run lint` checks it for Firefox, and `npm run package` makes the zip.
