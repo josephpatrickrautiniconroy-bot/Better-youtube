@@ -10,7 +10,7 @@
   const FORMATS_KEY = 'better-youtube-formats'; // read by player-page.js before YouTube starts
   const SOUND_KEY = 'better-youtube-sound'; // boost and bass, for this tab
   const REVERSE_KEY = 'better-youtube-reversed'; // the playlist being played backwards in this tab
-  const HIDE = ['hideComments', 'hideRelated', 'hideChat', 'hideEndScreens', 'hideCards', 'hideShorts'];
+  const HIDE = ['hideSections', 'hideComments', 'hideRelated', 'hideChat', 'hideEndScreens', 'hideCards', 'hideShorts'];
   const GESTURE = 1500;
   const END_GAP = 0.4; // seconds before the end at which a reversed playlist moves on
 

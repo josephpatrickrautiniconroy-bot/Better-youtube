@@ -2,6 +2,11 @@
    word to data-byt-look on the page. When YouTube changes and something stops
    being hidden, fix the selector here. */
 
+/* Shorts, news, topic and promo rows on the home page. The videos after them move up. */
+html[data-byt-look~="hideSections"] ytd-browse[page-subtype="home"] :is(ytd-rich-section-renderer, ytd-rich-shelf-renderer, ytd-statement-banner-renderer) {
+  display: none !important;
+}
+
 html[data-byt-look~="hideComments"] ytd-watch-flexy :is(#comments, #comments-button, #comment-teaser),
 html[data-byt-look~="hideRelated"] ytd-watch-flexy #related,
 html[data-byt-look~="hideChat"] :is(#chat, #chat-container, ytd-live-chat-frame),

@@ -47,6 +47,8 @@ Every key can be changed. The settings also have: a starting speed, volume, qual
 
 Color themes, your own colors or CSS, hiding comments, suggestions, chat, end screens, info cards and Shorts, opening Shorts in the normal player, opening descriptions, and newest comments first. These are off until you turn them on.
 
+The banners and rows that split up the videos on the home page, such as Shorts, news and topics, are hidden from the start. You can bring them back in the settings.
+
 It only changes what you see. It doesn't change what YouTube recommends, your account or your YouTube history. What it remembers stays in your browser.
 
 ## Install

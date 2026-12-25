@@ -88,6 +88,7 @@
     shortcutsOn: true,
 
     // How YouTube looks
+    hideSections: true,
     hideComments: false,
     hideRelated: false,
     hideChat: false,

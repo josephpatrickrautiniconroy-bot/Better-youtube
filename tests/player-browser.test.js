@@ -206,6 +206,25 @@ test('cinema mode, filters, wide player and hidden parts', async () => {
   await page.close();
 });
 
+test('hides the rows between videos on the home page, so the grid runs on', async () => {
+  const cards = [1, 2, 3, 4].map((n) => ({ id: `video${n}`, title: `Subject${n}`, channel: `Channel ${n}` }));
+  const body = homePage(cards).replace('<ytd-rich-item-renderer id="card-video2">',
+    '<ytd-rich-section-renderer style="display:block;width:100%;height:300px"><ytd-rich-shelf-renderer>Breaking news</ytd-rich-shelf-renderer></ytd-rich-section-renderer>$&');
+  const page = await context.newPage();
+  await page.route('https://www.youtube.com/', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body }));
+  await page.goto('https://www.youtube.com/');
+  const shown = () => page.evaluate(() => {
+    const top = (n) => document.querySelector(`#card-video${n}`).getBoundingClientRect().top;
+    return [getComputedStyle(document.querySelector('ytd-rich-section-renderer')).display, top(1) === top(2)];
+  });
+  await until(page, 'document.documentElement.dataset.bytLook?.includes("hideSections")');
+  assert.deepEqual(await shown(), ['none', true]);
+  await store({ hideSections: false });
+  await until(page, '!document.documentElement.dataset.bytLook.includes("hideSections")');
+  assert.deepEqual(await shown(), ['block', false]);
+  await page.close();
+});
+
 test('mini player when scrolling down, and back', async () => {
   const page = await watch({ miniOnScroll: true, miniWidth: 400 });
   await page.evaluate(() => scrollTo(0, 1200));

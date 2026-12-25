@@ -1,6 +1,6 @@
 {
   "name": "better-youtube",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Browser extension for a more varied YouTube home page",
   "scripts": {
