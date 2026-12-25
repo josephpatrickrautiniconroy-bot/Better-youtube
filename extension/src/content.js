@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const { core, storage, page } = globalThis.BetterYT;
+  const { core, storage, page, panel } = globalThis.BetterYT;
 
   const APPLY_DELAY = 100;
   const VISIBLE_FOR = 1000; // on screen this long counts as "shown to you"
@@ -32,6 +32,7 @@
 
   function apply() {
     applyTimer = 0;
+    panel.place();
     if (!settings || !history) return;
     hidden = [];
     const surface = page.currentSurface();
@@ -103,15 +104,15 @@
 
   // ---- Recording what you've watched ----
 
-  const playing = { id: null, seconds: 0, lastTime: 0, saved: 0, percent: 0 };
+  const playing = { id: null, seconds: 0, lastTime: 0, saved: 0, percent: 0, about: null };
 
   function onTimeUpdate(event) {
     if (!(event.target instanceof HTMLVideoElement)) return;
     const now = page.readPlayer(event.target);
     if (!now) return;
     if (now.id !== playing.id) {
-      saveWatched();
-      Object.assign(playing, { id: now.id, seconds: 0, saved: 0, percent: 0, lastTime: event.target.currentTime });
+      leaveVideo();
+      Object.assign(playing, { id: now.id, seconds: 0, saved: 0, percent: 0, about: null, lastTime: event.target.currentTime });
       return;
     }
     const step = event.target.currentTime - playing.lastTime;
@@ -127,6 +128,16 @@
     if (!playing.id || playing.percent <= playing.saved) return;
     playing.saved = playing.percent;
     storage.addWatched(playing.id, Math.round(playing.percent), Date.now()).catch(ignoreReload);
+    const about = page.readPlaying();
+    if (about?.id === playing.id) playing.about = about;
+    panel.noteProgress({ id: playing.id, progress: playing.percent });
+  }
+
+  // Moving on from a half-watched video puts it on your list.
+  function leaveVideo() {
+    saveWatched();
+    if (playing.about) panel.noteLeft({ ...playing.about, progress: playing.percent });
+    playing.about = null;
   }
 
   // ---- Wiring ----
@@ -139,13 +150,20 @@
   async function reload() {
     [settings, history] = await Promise.all([storage.loadSettings(), storage.loadHistory()]);
     apply();
+    await panel.refresh(settings);
+    panel.scanIfAsked();
   }
 
   function onNavigate() {
     saveSeen();
-    saveWatched();
+    leaveIfGone();
     peek = false;
     reload().catch(ignoreReload);
+  }
+
+  function leaveIfGone() {
+    if (page.readPlaying()?.id === playing.id) saveWatched();
+    else leaveVideo();
   }
 
   function saveAll() {
@@ -159,7 +177,8 @@
   document.addEventListener('yt-navigate-finish', onNavigate);
   document.addEventListener('timeupdate', onTimeUpdate, true);
   document.addEventListener('visibilitychange', () => document.hidden && saveAll());
-  addEventListener('pagehide', saveAll);
+  addEventListener('pagehide', () => { saveSeen(); leaveVideo(); });
+  panel.start();
 
   storage.api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -176,7 +195,8 @@
       peek = Boolean(message.on);
       apply();
     }
-    reply({ surface: page.currentSurface(), hidden, peek });
+    if (message.type === 'open-list' && panel.isOn()) panel.open();
+    reply({ surface: page.currentSurface(), hidden, peek, listOn: panel.isOn() });
   });
 
   reload().catch(ignoreReload);

@@ -30,6 +30,18 @@
     alwaysShowChannels: [],
     ignoredWords: [],
     topicGroups: [], // [{ name: 'Golf', words: ['golf', 'pga tour'] }]
+
+    watchLater: true,
+    addUnfinished: true,
+    unfinishedMin: 15, // YouTube reports anything you barely started as 10%
+    unfinishedKeep: 15,
+    addNew: true,
+    newDays: 7,
+    newKeep: 20,
+    addYouTubeSaved: true,
+    removeFinished: true,
+    finishedPercent: 90,
+    playNext: true,
   };
 
   const RANGES = {
@@ -39,6 +51,11 @@
     channelMax: [1, 50],
     topicMax: [1, 50],
     windowSize: [5, 200],
+    unfinishedMin: [1, 95],
+    unfinishedKeep: [1, 200],
+    newDays: [1, 60],
+    newKeep: [1, 200],
+    finishedPercent: [50, 100],
   };
 
   // After this many hidden in a row, let some through. Otherwise YouTube keeps

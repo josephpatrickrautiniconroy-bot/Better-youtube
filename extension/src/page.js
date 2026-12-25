@@ -69,5 +69,58 @@
     return id && { id, percent: (video.currentTime / video.duration) * 100 };
   }
 
-  root.BetterYT.page = { currentSurface, findItems, readVideo, readPlayer };
+  // ---- For your list ----
+
+  // Any video on any page: home, search, channels, playlists, beside a video.
+  const CARD = 'yt-lockup-view-model, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ' +
+    'ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer';
+  const THUMBNAIL = 'yt-thumbnail-view-model, ytd-thumbnail';
+  const LENGTH = /^\d+(:\d\d)+$/;
+
+  function findCard(el) {
+    return el.closest(CARD);
+  }
+
+  function findThumbnail(card) {
+    return card.querySelector(THUMBNAIL);
+  }
+
+  // The clip that plays when you rest the pointer on a video lies on top of its card.
+  function isPreview(el) {
+    return el instanceof Element && Boolean(el.closest('ytd-video-preview'));
+  }
+
+  // Like readVideo, but a video inside a playlist counts as itself.
+  function readCard(card) {
+    const video = readVideo(card);
+    if (!video) return null;
+    if (video.isList) {
+      if (!card.matches('ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer')) return null;
+      video.id = new URL(card.querySelector(WATCH_LINK).getAttribute('href'), 'https://www.youtube.com').searchParams.get('v');
+    }
+    const length = [...card.querySelectorAll('badge-shape, ytd-thumbnail-overlay-time-status-renderer #text')]
+      .map((el) => el.textContent.trim()).find((text) => LENGTH.test(text)) || '';
+    return { id: video.id, title: video.title, channel: video.channel, progress: video.progress, length };
+  }
+
+  // The video on the watch page. Its title lags behind the address for a moment
+  // after switching videos, so ask again rather than keep an early answer.
+  function readPlaying() {
+    const id = new URLSearchParams(location.search).get('v');
+    const title = document.querySelector('ytd-watch-metadata h1')?.textContent.trim();
+    if (location.pathname !== '/watch' || !id || !title) return null;
+    const channel = document.querySelector('ytd-watch-metadata ytd-channel-name #text')?.textContent.trim() || '';
+    const video = document.querySelector('#movie_player video');
+    const now = video && readPlayer(video);
+    return { id, title, channel, progress: now?.percent || 0, length: now ? root.BetterYT.queue.formatLength(video.duration) : '' };
+  }
+
+  function findTopBar() {
+    return document.querySelector('ytd-masthead #end');
+  }
+
+  root.BetterYT.page = {
+    currentSurface, findItems, readVideo, readPlayer,
+    findCard, findThumbnail, isPreview, readCard, readPlaying, findTopBar,
+  };
 })(globalThis);

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Better YouTube",
-  "version": "0.1.0",
-  "description": "Fewer repeats and more variety on your YouTube home page. Set how much one channel or topic can take over.",
+  "version": "0.2.0",
+  "description": "More variety on your YouTube home page, and a Watch later list that fills itself. You set the limits.",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["storage"],
   "action": {
@@ -14,10 +14,22 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["src/core.js", "src/storage.js", "src/page.js", "src/content.js"],
+      "js": [
+        "src/core.js", "src/queue.js", "src/storage.js", "src/page.js",
+        "src/youtube.js", "src/watchlater.js", "src/panel.js", "src/content.js"
+      ],
       "css": ["src/content.css"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/feed/channels*"],
+      "js": ["src/bells.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
     }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["src/panel.css"], "matches": ["https://www.youtube.com/*"] }
   ],
   "browser_specific_settings": {
     "gecko": {

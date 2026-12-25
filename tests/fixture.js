@@ -34,6 +34,8 @@ function card(video, surface) {
 
 const item = (video) => `<ytd-rich-item-renderer id="card-${video.id}">${card(video, 'home')}</ytd-rich-item-renderer>`;
 
+const MASTHEAD = '<ytd-masthead style="display:flex;justify-content:flex-end;height:56px"><div id="end" style="display:flex;align-items:center"><div id="buttons"></div></div></ytd-masthead>';
+
 const STYLE = `<style>
   ytd-rich-item-renderer, yt-lockup-view-model { display: block; }
   ytd-rich-item-renderer { width: 240px; margin: 8px; }
@@ -41,7 +43,7 @@ const STYLE = `<style>
 </style>`;
 
 function homePage(videos) {
-  return `<!doctype html><title>YouTube</title>${STYLE}
+  return `<!doctype html><title>YouTube</title>${STYLE}${MASTHEAD}
     <ytd-app><ytd-browse page-subtype="home"><ytd-rich-grid-renderer><div id="contents">
       <ytd-rich-item-renderer id="card-ad"><ytd-ad-slot-renderer><a href="/watch?v=ad">Ad</a><h3 title="Ad">Ad</h3></ytd-ad-slot-renderer></ytd-rich-item-renderer>
       ${videos.map(item).join('')}
@@ -49,9 +51,69 @@ function homePage(videos) {
 }
 
 function watchPage(videos) {
-  return `<!doctype html><title>Watch</title>${STYLE}
+  return `<!doctype html><title>Watch</title>${STYLE}${MASTHEAD}
     <ytd-watch-flexy><div id="movie_player"><video></video></div>
+    <ytd-watch-metadata><h1>Half watched</h1><ytd-channel-name><span id="text">Someone</span></ytd-channel-name></ytd-watch-metadata>
     <div id="secondary">${videos.map((video) => card(video, 'sidebar')).join('')}</div></ytd-watch-flexy>`;
 }
 
-module.exports = { homePage, watchPage, item };
+// The data YouTube puts in its own pages, cut down to the parts the extension reads.
+
+const withData = (contents, body = '') =>
+  `<!doctype html><title>YouTube</title><script>var ytInitialData = ${JSON.stringify({ contents })};</script>${MASTHEAD}${body}`;
+
+function lockup({ id, title, channel, channelId, length, progress, age }) {
+  const text = (content) => ({ text: { content } });
+  return {
+    lockupViewModel: {
+      contentId: id,
+      contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+      contentImage: { thumbnailViewModel: { overlays: [{ thumbnailBottomOverlayViewModel: {
+        badges: [{ thumbnailBadgeViewModel: { text: length || 'LIVE' } }],
+        ...(progress ? { progressBar: { thumbnailOverlayProgressBarViewModel: { startPercent: progress } } } : {}),
+      } }] } },
+      metadata: { lockupMetadataViewModel: {
+        title: { content: title },
+        image: { browseEndpoint: { browseId: channelId } },
+        metadata: { contentMetadataViewModel: { metadataRows: [{ metadataParts: [
+          text(channel), { leadingIcon: { name: 'PLAY_ARROW_OUTLINED' }, ...text('36K') }, ...(age ? [text(age)] : []),
+        ] }] } },
+      } },
+    },
+  };
+}
+
+const historyPage = (videos) => withData(videos.map(lockup));
+const uploadsPage = historyPage;
+const savedPage = (videos) => withData(videos.map(({ id, title, channel, length }) => ({
+  playlistVideoRenderer: {
+    videoId: id, isPlayable: true, title: { runs: [{ text: title }] },
+    shortBylineText: { runs: [{ text: channel }] }, lengthText: { simpleText: length },
+  },
+})));
+
+// The list of subscriptions loads more rows as you reach the end.
+function channelsPage(channels) {
+  const rows = channels.map(({ id, name, bell }) => ({
+    channelId: id, title: { simpleText: name },
+    subscribeButton: { subscribeButtonRenderer: { notificationPreferenceButton: { subscriptionNotificationToggleButtonRenderer: { currentStateId: bell } } } },
+  }));
+  return `<!doctype html><title>Channels</title>${MASTHEAD}
+    <ytd-browse><div id="rows"></div><ytd-continuation-item-renderer></ytd-continuation-item-renderer></ytd-browse>
+    <script>
+      const rows = ${JSON.stringify(rows)};
+      const more = () => {
+        for (const data of rows.splice(0, 2)) {
+          const el = document.createElement('ytd-channel-renderer');
+          el.style.cssText = 'display:block;height:900px';
+          el.data = data;
+          document.querySelector('#rows').append(el);
+        }
+        if (!rows.length) document.querySelector('ytd-continuation-item-renderer')?.remove();
+      };
+      more();
+      addEventListener('scroll', () => setTimeout(more, 300));
+    </script>`;
+}
+
+module.exports = { homePage, watchPage, item, historyPage, uploadsPage, savedPage, channelsPage };

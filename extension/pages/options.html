@@ -53,6 +53,21 @@
     </section>
 
     <section class="card">
+      <label class="row"><h2>Your Watch later list</h2><input type="checkbox" data-setting="watchLater"></label>
+      <p class="muted">Open it from the list button at the top of YouTube. Point at any video and press the plus button to add it.</p>
+      <label class="row">Add videos you didn't finish <input type="checkbox" data-setting="addUnfinished"></label>
+      <div class="numbers">Only if you watched at least <input type="number" data-setting="unfinishedMin" aria-label="Least watched, in percent"> %, and keep up to <input type="number" data-setting="unfinishedKeep" aria-label="Most half-finished videos to keep"></div>
+      <label class="row">Add new videos from channels with the bell set to All <input type="checkbox" data-setting="addNew"></label>
+      <div class="numbers">Only from the last <input type="number" data-setting="newDays" aria-label="Oldest new video, in days"> days, and keep up to <input type="number" data-setting="newKeep" aria-label="Most new videos to keep"></div>
+      <p class="muted" id="bell-channels"></p>
+      <label class="row">Add what I save to YouTube's own Watch later, such as from my phone <input type="checkbox" data-setting="addYouTubeSaved"></label>
+      <label class="row">Take videos off the list when I finish them <input type="checkbox" data-setting="removeFinished"></label>
+      <label class="numbers">Counts as finished after <input type="number" data-setting="finishedPercent"> % of the video</label>
+      <label class="row">When a video from the list ends, play the next one <input type="checkbox" data-setting="playNext"></label>
+      <p class="muted">Removing a video here doesn't change your YouTube account.</p>
+    </section>
+
+    <section class="card">
       <h2>How it works on the page</h2>
       <label class="numbers">Channel and topic limits apply to every <input type="number" data-setting="windowSize"> videos in a row</label>
       <label class="row">Tidy the home page <input type="checkbox" data-setting="onHome"></label>
@@ -71,11 +86,13 @@
       <p class="muted">This stays in your browser and is never sent anywhere. Clearing it doesn't touch your YouTube history.</p>
       <div class="numbers">
         <button id="clear-history" type="button">Clear what it remembers</button>
+        <button id="clear-list" type="button">Empty your list</button>
         <button id="reset-settings" type="button">Reset all settings</button>
       </div>
     </section>
   </main>
   <script src="../src/core.js"></script>
+  <script src="../src/queue.js"></script>
   <script src="../src/storage.js"></script>
   <script src="options.js"></script>
 </body>

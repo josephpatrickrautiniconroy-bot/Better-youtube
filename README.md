@@ -1,6 +1,6 @@
 # Better YouTube
 
-A browser extension that cuts repeats on your YouTube home page and stops one channel or topic taking it over.
+A browser extension that cuts repeats on your YouTube home page, stops one channel or topic taking it over, and gives you a Watch later list that fills itself.
 
 ## What it does
 
@@ -10,6 +10,18 @@ A browser extension that cuts repeats on your YouTube home page and stops one ch
 - Limits how many videos about one topic you get.
 
 Click the extension's icon to see what was hidden and why. Every limit can be changed or turned off in its settings.
+
+### Your Watch later list
+
+The list button at the top of YouTube opens it. Point at any video and press the plus button to add it. In the list you can drag videos into order, remove them, and jump to the previous or next one from the top bar.
+
+These are added for you, and each can be turned off:
+
+- Videos you left half way, on any device, from your YouTube history.
+- New videos from channels with the bell set to **All**. Press **Find my channels** in the list once so it knows which ones.
+- Anything you save to YouTube's own Watch later, for example from your phone.
+
+Finished videos come off the list, and a video you remove isn't added again unless you add it yourself. It looks for videos every half hour while YouTube is open.
 
 It only changes what you see. It doesn't change what YouTube recommends, your account or your YouTube history. What it remembers stays in your browser.
 
@@ -40,7 +52,11 @@ There is no build step. Edit a file in `extension`, then press the reload button
 | `extension/src/core.js` | The rules for what gets hidden, the default settings, and the list of words that don't count as topics |
 | `extension/src/page.js` | How videos are found on the page. Fix this if YouTube changes its layout |
 | `extension/src/content.js` | Applies the rules and records what you've seen and watched |
+| `extension/src/queue.js` | The rules for your list: what goes in and what comes out |
+| `extension/src/youtube.js` | Reads your history, subscriptions and Watch later. Fix this if videos stop being added |
+| `extension/src/watchlater.js` | Decides when to look for videos, and finds the channels with the bell on (with `bells.js`) |
+| `extension/src/panel.js`, `panel.css` | The list, its buttons and how they look |
 | `extension/src/content.css` | How hidden and faded videos look |
 | `extension/pages/` | The popup and settings page |
 
-To run the tests: `npm install`, `npx playwright install chromium`, then `npm test` and `npm run test:browser`. `npm run lint` checks it for Firefox, and `npm run package` makes the zip.
+To run the tests: `npm install`, `npx playwright install chromium`, then `npm test` and `npm run test:browser`. Set `CHROMIUM` to the path of a browser to test with that one instead. `npm run lint` checks it for Firefox, and `npm run package` makes the zip.

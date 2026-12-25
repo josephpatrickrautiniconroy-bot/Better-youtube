@@ -6,6 +6,7 @@
   const enabled = document.getElementById('enabled');
   const summary = document.getElementById('summary');
   const list = document.getElementById('hidden-list');
+  const listButton = document.getElementById('open-list');
   const peekButton = document.getElementById('peek');
 
   let peek = false;
@@ -28,6 +29,7 @@
     else if (!hidden.length) summary.textContent = 'Nothing hidden on this page yet.';
     else summary.textContent = `${hidden.length} ${hidden.length === 1 ? 'video' : 'videos'} hidden on this page`;
 
+    listButton.hidden = !state?.listOn;
     list.hidden = peekButton.hidden = !hidden.length;
     peekButton.textContent = peek ? 'Hide them again' : 'Show them faded';
     list.replaceChildren(...hidden.map((video) => {
@@ -61,6 +63,11 @@
 
   peekButton.addEventListener('click', async () => {
     render(await ask({ type: 'peek', on: !peek }), enabled.checked);
+  });
+
+  listButton.addEventListener('click', async () => {
+    await ask({ type: 'open-list' });
+    window.close();
   });
 
   document.getElementById('settings').addEventListener('click', async () => {

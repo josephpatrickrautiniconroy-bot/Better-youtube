@@ -43,6 +43,14 @@
       `Remembers ${Object.keys(seen).length} videos you've been shown and ${Object.keys(watched).length} you've watched.`;
   }
 
+  async function showBells() {
+    const { read, channels } = await storage.loadBells();
+    const names = Object.values(channels).map((c) => c.name).sort((a, b) => a.localeCompare(b));
+    document.getElementById('bell-channels').textContent = !read
+      ? 'To start, open your list on YouTube and press "Find my channels".'
+      : names.length ? `Channels found: ${names.join(', ')}` : 'No channel had its bell set to All.';
+  }
+
   // Asking twice on the same button avoids a pop-up dialog.
   function confirmTwice(id, action) {
     const button = document.getElementById(id);
@@ -76,6 +84,11 @@
     say('Cleared');
   });
 
+  confirmTwice('clear-list', async () => {
+    await storage.clearQueue();
+    say('Your list is empty. Videos can be added to it again.');
+  });
+
   confirmTwice('reset-settings', async () => {
     await storage.saveSettings({});
     show(await storage.loadSettings());
@@ -87,8 +100,10 @@
       show(await storage.loadSettings());
     }
     if (changes.seen || changes.watched) showHistorySize();
+    if (changes.bells) showBells();
   });
 
   show(await storage.loadSettings());
   await showHistorySize();
+  await showBells();
 })();

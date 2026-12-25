@@ -4,7 +4,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { homePage, watchPage, item } = require('./fixture.js');
+const { homePage, watchPage, item, historyPage, uploadsPage, savedPage, channelsPage } = require('./fixture.js');
 
 const EXTENSION = path.join(__dirname, '..', 'extension');
 const HOME = 'https://www.youtube.com/';
@@ -13,14 +13,19 @@ let context;
 let extensionId;
 let settingsPage; // stays open so tests can reach extension storage
 let html = '';
+let pages = {}; // what the extension gets when it reads YouTube in the background
 
 before(async () => {
   context = await chromium.launchPersistentContext('', {
-    channel: 'chromium',
-    args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
+    // Set CHROMIUM to use a browser you already have instead of Playwright's own.
+    ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM, headless: false } : { channel: 'chromium' }),
+    args: [...(process.env.CHROMIUM ? ['--headless=new'] : []), `--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
   });
   await context.route('https://www.youtube.com/**', (route) =>
-    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: pages[new URL(route.request().url()).pathname] ?? html }));
+  await context.route('https://i.ytimg.com/**', (route) => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#567"/></svg>',
+  }));
   const page = await context.newPage();
   await page.goto('chrome://extensions');
   extensionId = await page.evaluate(async () =>
@@ -32,6 +37,7 @@ before(async () => {
 after(() => context?.close());
 
 beforeEach(async () => {
+  pages = { '/feed/history': historyPage([]), '/feed/subscriptions': uploadsPage([]), '/playlist': savedPage([]) };
   await settingsPage.evaluate(() => chrome.storage.local.clear());
   await store({ settings: { channelMax: 2 } });
 });
@@ -114,10 +120,19 @@ test('counts videos on screen, and hides them once shown too often', async () =>
 
 test('remembers a video you watched, then hides it on the home page', async () => {
   const page = await open(watchPage([]), `${HOME}watch?v=a5`);
-  // 24 silent seconds played at 4x speed, stopping most of the way through.
-  await page.evaluate(async () => {
+  await play(page, 24, 19);
+  await page.waitForTimeout(500);
+  html = homePage(FEED);
+  await page.goto(HOME);
+  await waitHidden(page, ['a2', 'a4', 'a5']);
+  await page.close();
+});
+
+// Plays a silent video of `length` seconds at 4x speed and stops at `until`.
+function play(page, length, until) {
+  return page.evaluate(async ([length, until]) => {
     const rate = 8000;
-    const samples = new Uint8Array(rate * 24).fill(128);
+    const samples = new Uint8Array(rate * length).fill(128);
     const header = new DataView(new ArrayBuffer(44));
     const text = (at, s) => [...s].forEach((c, i) => header.setUint8(at + i, c.charCodeAt(0)));
     text(0, 'RIFF'); header.setUint32(4, 36 + samples.length, true); text(8, 'WAVEfmt ');
@@ -130,15 +145,10 @@ test('remembers a video you watched, then hides it on the home page', async () =
     video.muted = true;
     video.playbackRate = 4;
     await video.play();
-    await new Promise((done) => video.addEventListener('timeupdate', () => video.currentTime > 19 && done()));
+    await new Promise((done) => video.addEventListener('timeupdate', () => video.currentTime > until && done()));
     video.pause();
-  });
-  await page.waitForTimeout(500);
-  html = homePage(FEED);
-  await page.goto(HOME);
-  await waitHidden(page, ['a2', 'a4', 'a5']);
-  await page.close();
-});
+  }, [length, until]);
+}
 
 test('tidies suggestions beside a video only when asked', async () => {
   const page = await open(watchPage(FEED), `${HOME}watch?v=zz`);
@@ -187,5 +197,129 @@ test('popup lists what was hidden and can show it faded', async () => {
     await settingsPage.screenshot({ path: path.join(process.env.SCREENSHOTS, 'settings.png'), fullPage: true });
   }
   await popup.close();
+  await page.close();
+});
+
+// ---- Your list ----
+
+const vid = (n) => String(n).padEnd(11, '_');
+const listed = (n, over = {}) => ({ id: vid(n), title: `Video ${n}`, channel: 'Someone', length: '10:00', progress: 0, source: 'saved', added: 1, ...over });
+const listIds = async () => ((await stored('queue'))?.items || []).map((i) => i.id.replace(/_+$/, ''));
+async function waitList(want) {
+  for (let i = 0; i < 50 && JSON.stringify(await listIds()) !== JSON.stringify(want); i++) await settingsPage.waitForTimeout(100);
+  assert.deepEqual(await listIds(), want);
+}
+const quiet = () => store({ lastCheck: Date.now() }); // no automatic check during the test
+
+test('adds a video by pointing at it, then removes and restores it in the panel', async () => {
+  await quiet();
+  const page = await open(homePage([{ id: vid('p1'), title: 'Fishing', channel: 'Lakes' }, { id: vid('p2'), title: 'Chess', channel: 'Board' }]));
+  await page.hover(`#card-${vid('p1')} yt-thumbnail-view-model`);
+  await page.getByRole('button', { name: 'Add to your list' }).click();
+  await waitList(['p1']);
+  await page.hover(`#card-${vid('p2')} yt-thumbnail-view-model`);
+  await page.getByRole('button', { name: 'Add to your list' }).click();
+  await waitList(['p2', 'p1']);
+  await page.getByRole('button', { name: 'Your list, 2 videos' }).click();
+  await page.getByRole('button', { name: 'Remove Fishing' }).click();
+  await waitList(['p2']);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await waitList(['p2', 'p1']);
+  await page.getByRole('button', { name: /^Move Fishing\./ }).press('ArrowUp');
+  await waitList(['p1', 'p2']);
+  await page.getByRole('button', { name: /^Move Fishing\./ }).dragTo(page.locator('li', { hasText: 'Chess' }), { targetPosition: { x: 100, y: 70 } });
+  await waitList(['p2', 'p1']);
+  await page.close();
+});
+
+test('fills itself from YouTube and drops what you finished', async () => {
+  const channelId = `UC${'x'.repeat(22)}`;
+  const other = `UC${'y'.repeat(22)}`;
+  await store({
+    bells: { read: 1, channels: { [channelId]: { name: 'Someone', checked: 0 } } },
+    queue: { items: [listed('done', { source: 'new' })], dismissed: { [vid('gone')]: [1, Date.now()] } },
+  });
+  pages['/feed/history'] = historyPage([listed('half', { progress: 50 }), listed('gone', { progress: 50 }), listed('done', { progress: 100 })]);
+  pages['/feed/subscriptions'] = uploadsPage([listed('new', { channelId, age: '2h ago' }), listed('nobell', { channelId: other, age: '1h ago' })]);
+  pages[`/channel/${channelId}/videos`] = uploadsPage([listed('new', { channelId, age: '2h ago' }), listed('new2', { channelId, age: '3d ago' }), listed('old', { channelId, age: '2mo ago' })]);
+  pages['/playlist'] = savedPage([listed('phone')]);
+  const page = await open(homePage(FEED));
+  await waitList(['new', 'new2', 'half', 'phone']);
+  await page.getByRole('button', { name: 'Your list, 4 videos' }).click();
+  await page.getByRole('button', { name: 'Unfinished 1' }).click();
+  assert.equal(await page.locator('li').count(), 1);
+  if (process.env.SCREENSHOTS) {
+    await page.getByRole('button', { name: 'All 4' }).click();
+    await page.evaluate(() => document.documentElement.setAttribute('dark', ''));
+    await page.getByRole('button', { name: 'Check now' }).click();
+    await page.getByText('Up to date.').waitFor();
+    await page.locator('li').nth(1).hover();
+    await page.screenshot({ path: path.join(process.env.SCREENSHOTS, 'list.png') });
+  }
+  await page.close();
+});
+
+test('says so when YouTube can\'t be read, and keeps the list', async () => {
+  await store({ queue: { items: [listed('a')], dismissed: {} } });
+  pages['/feed/history'] = '<html>changed</html>';
+  const page = await open(homePage(FEED));
+  await page.getByRole('button', { name: 'Your list, 1 video' }).click();
+  await page.getByText("Couldn't read your YouTube history. It will try again later.").waitFor();
+  assert.deepEqual(await listIds(), ['a']);
+  await page.close();
+});
+
+test('leaving a video half way puts it on the list', async () => {
+  await quiet();
+  const page = await open(watchPage([]), `${HOME}watch?v=${vid('mid')}`);
+  await play(page, 100, 40);
+  await page.waitForTimeout(500);
+  await page.evaluate((url) => {
+    history.pushState(null, '', url);
+    document.dispatchEvent(new CustomEvent('yt-navigate-finish'));
+  }, HOME);
+  await waitList(['mid']);
+  const [item] = (await stored('queue')).items;
+  assert.deepEqual([item.title, item.channel, item.length, item.source], ['Half watched', 'Someone', '1:40', 'unfinished']);
+  assert.ok(item.progress >= 38 && item.progress <= 45, `${item.progress}`);
+  await page.close();
+});
+
+test('switches between listed videos, plays the next at the end and drops the finished one', async () => {
+  await quiet();
+  await store({ queue: { items: [listed('one'), listed('two'), listed('three')], dismissed: {} } });
+  const page = await open(watchPage([]), `${HOME}watch?v=${vid('one')}`);
+  await page.getByRole('button', { name: 'Next in your list: Video two' }).click();
+  await page.waitForURL(`**/watch?v=${vid('two')}`);
+  await page.getByRole('button', { name: 'Previous in your list: Video one' }).waitFor();
+  await play(page, 24, 5);
+  await page.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 23.5; v.play(); });
+  await page.waitForURL(`**/watch?v=${vid('three')}`);
+  await waitList(['one', 'three']);
+  await page.close();
+});
+
+test('finds the channels whose bell is set to All', async () => {
+  await quiet();
+  const id = (c) => `UC${c.repeat(22)}`;
+  pages['/feed/channels'] = channelsPage([{ id: id('a'), name: 'A', bell: 3 }, { id: id('b'), name: 'B', bell: 2 },
+    { id: id('c'), name: 'C', bell: 0 }, { id: id('d'), name: 'D', bell: 3 }, { id: id('e'), name: 'E', bell: 2 }]);
+  pages[`/channel/${id('b')}/videos`] = uploadsPage([]);
+  pages[`/channel/${id('e')}/videos`] = uploadsPage([]);
+  const page = await open(homePage(FEED));
+  await page.getByRole('button', { name: /^Your list/ }).click();
+  const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Find my channels' }).click()]);
+  await tab.getByText('Found 2 channels. You can close this tab.').waitFor({ timeout: 25000 });
+  assert.deepEqual(Object.values((await stored('bells')).channels).map((c) => c.name), ['B', 'E']);
+  await tab.close();
+  await page.close();
+});
+
+test('turning the list off takes it off the page', async () => {
+  await quiet();
+  const page = await open(homePage(FEED));
+  await page.getByRole('button', { name: /^Your list/ }).waitFor();
+  await store({ settings: { watchLater: false } });
+  await page.waitForFunction(() => !document.querySelector('better-youtube'));
   await page.close();
 });
