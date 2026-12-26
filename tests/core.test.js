@@ -13,7 +13,7 @@ const video = (over = {}) => {
   return { id: `v${nextId}`, title: `unique${nextId}x`, channel: `Channel ${nextId}`, progress: 0, isList: false, ...over };
 };
 const run = (videos, settings = {}, history = none()) =>
-  core.planFeed(videos, history, core.normalizeSettings(settings), NOW);
+  core.planFeed(videos, history, { ...core.normalizeSettings({ version: 5, ...settings }), ...('tidy' in settings ? { tidy: settings.tidy } : {}) }, NOW);
 const reasons = (plan) => plan.map((v) => (v.hide ? v.reason : 'ok'));
 
 test('hides watched videos from YouTube\'s red bar or our own record', () => {
@@ -23,9 +23,57 @@ test('hides watched videos from YouTube\'s red bar or our own record', () => {
 });
 
 test('hides videos shown too often, until the forget period passes', () => {
-  const history = { watched: {}, seen: { a: [3, NOW - DAY], b: [2, NOW - DAY], c: [9, NOW - 31 * DAY] } };
+  const history = { watched: {}, seen: { a: [5, NOW - DAY], b: [4, NOW - DAY], c: [9, NOW - 31 * DAY] } };
   const plan = run([video({ id: 'a' }), video({ id: 'b' }), video({ id: 'c' })], {}, history);
   assert.deepEqual(reasons(plan), ['seen', 'ok', 'ok']);
+});
+
+test('videos you pointed at stay longer, and ones you opened longest', () => {
+  const seen = { a: [9, NOW, core.HOVERED], b: [10, NOW, core.HOVERED], c: [14, NOW, core.CLICKED], d: [15, NOW, core.CLICKED] };
+  const plan = run(['a', 'b', 'c', 'd'].map((id) => video({ id })), {}, { seen, watched: {} });
+  assert.deepEqual(reasons(plan), ['ok', 'seen', 'ok', 'seen']);
+});
+
+test('hidden channels go everywhere, live videos only with the tab on, and never come back in a breather', () => {
+  const settings = { hiddenChannels: ['Loud Channel'], tidy: false };
+  assert.deepEqual(reasons(run([video({ channel: 'loud channel' }), video({ live: true })], settings)), ['blocked', 'live']);
+  assert.deepEqual(reasons(run([video({ live: true })], { liveTab: false })), ['ok']);
+  assert.ok(run(Array.from({ length: 60 }, () => video({ channel: 'Loud Channel' })), settings).every((v) => v.hide));
+});
+
+const known = (names) => new Set(names.map(core.channelKey));
+
+test('mixes in new channels until they make up 30%', () => {
+  const videos = Array.from({ length: 50 }, (_, i) => video({ channel: `known${i}x` }));
+  const familiar = known(videos.map((v) => v.channel));
+  const pool = Array.from({ length: 30 }, () => video());
+  const plan = core.planFeed(videos, none(), core.normalizeSettings({}), NOW, { pool, familiar });
+  const swapped = plan.filter((v) => v.swap);
+  assert.equal(swapped.length, 15);
+  assert.equal(new Set(swapped.map((v) => v.swap.id)).size, 15);
+  assert.deepEqual(plan.slice(0, 8).map((v) => Boolean(v.swap)), [false, false, false, true, false, false, true, false]);
+  assert.deepEqual(core.planFeed(videos.slice(0, 20), none(), core.normalizeSettings({}), NOW, { pool, familiar }), plan.slice(0, 20));
+});
+
+test('adds nothing when YouTube already shows enough new channels, or it can\'t tell', () => {
+  const videos = Array.from({ length: 20 }, () => video());
+  const swaps = (familiar) => core.planFeed(videos, none(), core.normalizeSettings({}), NOW, { pool: [video()], familiar }).filter((v) => v.swap).length;
+  assert.equal(swaps(known(['Someone else'])), 0);
+  assert.equal(swaps(new Set()), 0);
+});
+
+test('new videos follow the same rules as the rest', () => {
+  const videos = Array.from({ length: 20 }, () => video({ channel: 'Known' }));
+  const pool = [video({ id: 'gone' }), video({ channel: 'Loud' }), video({ id: 'good' })];
+  const plan = core.planFeed(videos, { seen: {}, watched: { gone: [100, NOW] } },
+    core.normalizeSettings({ hiddenChannels: ['loud'], limitTopics: false, limitChannels: false }), NOW, { pool, familiar: known(['Known']) });
+  assert.deepEqual(plan.filter((v) => v.swap).map((v) => v.swap.id), ['good']);
+});
+
+test('saved copies of the old defaults move to the new ones, your own numbers stay', () => {
+  const old = core.normalizeSettings({ seenLimit: 3, channelMax: 1, topicMax: 4 });
+  assert.deepEqual([old.seenLimit, old.channelMax, old.topicMax], [5, 2, 4]);
+  assert.equal(core.normalizeSettings({ ...old, channelMax: 1 }).channelMax, 1);
 });
 
 test('hides the same video appearing twice', () => {

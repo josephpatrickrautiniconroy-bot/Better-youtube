@@ -10,6 +10,48 @@
     <label class="row"><h1>Better YouTube</h1><input type="checkbox" id="enabled"></label>
     <p id="summary" role="status"></p>
     <ul id="hidden-list" hidden></ul>
+    <details>
+      <summary>Quick switches</summary>
+      <label class="row">Mix in new channels <input type="checkbox" data-setting="mixNew"></label>
+      <label class="row">Shorts in their own tab <input type="checkbox" data-setting="shortsTab"></label>
+      <label class="row">Live videos in their own tab <input type="checkbox" data-setting="liveTab"></label>
+      <label class="row"><span>Start at my speed <span data-value="defaultSpeed" data-unit="x"></span></span> <input type="checkbox" data-setting="setSpeed"></label>
+      <label class="row"><span>Start at my volume <span data-value="defaultVolume" data-unit="%"></span></span> <input type="checkbox" data-setting="setVolume"></label>
+      <label class="row">Quality
+        <select data-setting="quality">
+          <option value="auto">YouTube chooses</option>
+          <option value="highres">Highest</option>
+          <option value="hd2160">4K</option>
+          <option value="hd1440">1440p</option>
+          <option value="hd1080">1080p</option>
+          <option value="hd720">720p</option>
+          <option value="large">480p</option>
+          <option value="medium">360p</option>
+          <option value="small">240p</option>
+          <option value="tiny">144p</option>
+        </select>
+      </label>
+      <label class="row">Turn off YouTube's autoplay <input type="checkbox" data-setting="stopUpNext"></label>
+      <label class="row">Pause other YouTube tabs <input type="checkbox" data-setting="pauseOthers"></label>
+      <label class="row">Corner player when I scroll <input type="checkbox" data-setting="miniOnScroll"></label>
+      <label class="row"><span>My videos per row <span data-value="perRow" data-unit=""></span></span> <input type="checkbox" data-setting="setPerRow"></label>
+      <label class="row">Theme
+        <select data-setting="theme">
+          <option value="off">YouTube's own</option>
+          <option value="black">Black</option>
+          <option value="slate">Slate</option>
+          <option value="ocean">Ocean</option>
+          <option value="forest">Forest</option>
+          <option value="plum">Plum</option>
+          <option value="coffee">Coffee</option>
+          <option value="sunset">Sunset</option>
+          <option value="nord">Nord</option>
+          <option value="rose">Rose (light)</option>
+          <option value="mint">Mint (light)</option>
+          <option value="custom">My own colors</option>
+        </select>
+      </label>
+    </details>
     <div class="row">
       <button id="open-list" type="button" hidden>Your list</button>
       <button id="peek" type="button" hidden></button>

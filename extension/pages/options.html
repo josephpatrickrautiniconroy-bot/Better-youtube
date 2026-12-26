@@ -29,9 +29,33 @@
 
     <section class="card">
       <label class="row"><h2>Hide videos you keep being shown</h2><input type="checkbox" data-setting="hideSeen"></label>
-      <p class="muted">For videos you've scrolled past again and again without clicking. Reloading within half an hour counts as one time.</p>
-      <label class="numbers">Hide after being shown <input type="number" data-setting="seenLimit"> times</label>
+      <p class="muted">How long a video stays depends on what you did with it. Reloading within half an hour counts as one time.</p>
+      <label class="numbers">If you ignored it, hide it after being shown <input type="number" data-setting="seenLimit"> times</label>
+      <label class="numbers">If you pointed at it for a moment, after <input type="number" data-setting="seenLimitHovered"> times</label>
+      <label class="numbers">If you opened it but didn't watch it, after <input type="number" data-setting="seenLimitClicked"> times</label>
       <label class="numbers">Give it another chance after <input type="number" data-setting="seenForgetDays"> days</label>
+    </section>
+
+    <section class="card">
+      <label class="row"><h2>Mix in channels that are new to you</h2><input type="checkbox" data-setting="mixNew"></label>
+      <label class="numbers">Make at least <input type="number" data-setting="newPercent"> % of the home page new</label>
+      <p class="muted">New means a channel you don't follow and haven't watched recently. If YouTube doesn't show enough of them, videos marked "New to you" take the place of others. They're found every few hours by searching YouTube for words from videos you watched recently. You need to be signed in to YouTube.</p>
+    </section>
+
+    <section class="card">
+      <h2>Hide channels</h2>
+      <label class="row">Show a button for it when I point at a video <input type="checkbox" data-setting="hideChannelButton"></label>
+      <label class="stack">Hidden channels
+        <textarea data-setting="hiddenChannels" rows="3" placeholder="One channel name per line" spellcheck="false"></textarea>
+        <span class="muted">Never shown on the home page, next to a video or in the Live tab. You can still find them by searching. Shorts don't say which channel they're from, so those can still appear.</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>Tabs on the home page</h2>
+      <label class="row">Move Shorts to their own tab <input type="checkbox" data-setting="shortsTab"></label>
+      <label class="row">Move live videos to their own tab <input type="checkbox" data-setting="liveTab"></label>
+      <p class="muted">The tabs also show Shorts and live videos from channels you follow, and about what you've been watching.</p>
     </section>
 
     <section class="card">
@@ -180,6 +204,8 @@
           <option value="never">Wait until I press play</option>
         </select>
       </label>
+      <label class="row">Turn off YouTube's autoplay, which plays another video when one ends <input type="checkbox" data-setting="stopUpNext"></label>
+      <p class="muted">Your Watch later list has its own switch for playing the next video.</p>
       <label class="row">Pause other YouTube tabs when a video starts <input type="checkbox" data-setting="pauseOthers"></label>
     </section>
 
@@ -229,8 +255,14 @@
       <label class="row">Hide live chat <input type="checkbox" data-setting="hideChat"></label>
       <label class="row">Hide suggestions shown on the video at the end <input type="checkbox" data-setting="hideEndScreens"></label>
       <label class="row">Hide info cards and channel logos on the video <input type="checkbox" data-setting="hideCards"></label>
-      <label class="row">Hide Shorts <input type="checkbox" data-setting="hideShorts"></label>
+      <label class="row">Hide Shorts everywhere, and the Shorts tab <input type="checkbox" data-setting="hideShorts"></label>
       <label class="row">Open Shorts in the normal player <input type="checkbox" data-setting="shortsAsVideos"></label>
+    </section>
+
+    <section class="card">
+      <h2>Videos per row</h2>
+      <label class="row">Choose how many videos sit in a row <input type="checkbox" data-setting="setPerRow"></label>
+      <label class="numbers"><input type="number" data-setting="perRow"> videos per row on the home and subscriptions pages</label>
     </section>
 
     <section class="card">

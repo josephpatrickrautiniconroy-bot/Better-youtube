@@ -108,3 +108,7 @@ input[type="color"] { width: 44px; height: 32px; padding: 2px; border: 1px solid
 #hidden-list li { padding: 8px 0; border-top: 1px solid var(--line); }
 #hidden-list a { color: inherit; text-decoration: none; }
 #hidden-list a:hover { text-decoration: underline; }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; }
+details .row { margin-top: 8px; font-size: 14px; }
+details .row span span { color: var(--muted); }

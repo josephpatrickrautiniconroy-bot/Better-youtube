@@ -29,6 +29,11 @@ html[data-byt-look~="hideShorts"] :is(
   display: none !important;
 }
 
+/* Videos per row. */
+html[data-byt-look~="setPerRow"] ytd-browse:is([page-subtype="home"], [page-subtype="subscriptions"]) ytd-rich-grid-renderer {
+  --ytd-rich-grid-items-per-row: var(--byt-per-row) !important;
+}
+
 /* Cinema mode: everything but the video fades, and comes back when you point at it. */
 html[data-byt-look~="cinema"],
 html[data-byt-look~="cinema"] :is(body, ytd-app) {

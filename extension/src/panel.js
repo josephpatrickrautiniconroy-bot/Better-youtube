@@ -19,6 +19,7 @@
     previous: 'M18 5v14l-9-7zM6 5v14',
     close: 'M6 6l12 12M18 6L6 18',
     top: 'M5 4h14M12 20V9M7 13.5L12 8.5l5 5',
+    hide: 'M4 4l16 16M9.9 5.2A10 10 0 0 1 12 5c5 0 8.5 4 10 7a15 15 0 0 1-3 4M6.5 6.8A15 15 0 0 0 2 12c1.5 3 5 7 10 7a10 10 0 0 0 4.5-1.1M9.9 10a3 3 0 0 0 4.2 4.2',
     drag: 'M8 7h8M8 12h8M8 17h8',
   };
 
@@ -78,6 +79,7 @@
   const bar = makeHost('bar');
   const drawer = makeHost('drawer');
   const hover = makeHost('hover');
+  const toast = makeHost('toast');
 
   // ---- Changing the list ----
 
@@ -110,6 +112,34 @@
     const { item, index } = removed;
     removed = null;
     change((current) => queue.restore(current, item, index));
+  }
+
+  // ---- Hiding a channel ----
+
+  let toastTimer = 0;
+
+  function say(...content) {
+    clearTimeout(toastTimer);
+    toast.body.replaceChildren(h('div', { role: 'status' }, ...content));
+    toastTimer = setTimeout(() => toast.body.replaceChildren(), UNDO_FOR);
+  }
+
+  async function hideChannel(name) {
+    const without = (channels) => channels.filter((c) => core.channelKey(c) !== core.channelKey(name));
+    try {
+      await storage.changeSettings((s) => ({ hiddenChannels: [...without(s.hiddenChannels), name] }));
+      hovered = null;
+      renderHover();
+      say(h('span', {}, `Videos from ${name} are hidden now.`), h('button', {
+        type: 'button', class: 'button',
+        onclick: () => {
+          storage.changeSettings((s) => ({ hiddenChannels: without(s.hiddenChannels) })).catch(ignoreReload);
+          toast.body.replaceChildren();
+        },
+      }, 'Undo'));
+    } catch (error) {
+      ignoreReload(error);
+    }
   }
 
   function toggle(video) {
@@ -299,11 +329,12 @@
 
   function render() {
     const on = isOn();
-    for (const part of [bar, drawer, hover]) part.host.toggleAttribute('data-dark', document.documentElement.hasAttribute('dark'));
+    for (const part of [bar, drawer, hover, toast]) part.host.toggleAttribute('data-dark', document.documentElement.hasAttribute('dark'));
     if (!on) {
       bar.host.remove();
       drawer.host.remove();
-      hover.host.remove();
+      place();
+      renderHover();
       return;
     }
     if (dragging) return; // redrawing now would drop what you're holding
@@ -315,9 +346,14 @@
 
   // YouTube builds its top bar late and sometimes rebuilds it.
   function place() {
-    if (!isOn() || !document.body) return;
+    if (!settings || !document.body) return;
+    const wanted = isOn() || canHide();
+    for (const part of [hover, toast]) {
+      if (!wanted) part.host.remove();
+      else if (!part.host.isConnected) document.body.append(part.host);
+    }
+    if (!isOn()) return;
     if (!drawer.host.isConnected) document.body.append(drawer.host);
-    if (!hover.host.isConnected) document.body.append(hover.host);
     const spot = page.findTopBar();
     if (spot && bar.host.parentElement !== spot) spot.prepend(bar.host);
   }
@@ -325,6 +361,8 @@
   // ---- The add button on videos ----
 
   let hovered = null; // { card, video }
+
+  const canHide = () => Boolean(settings?.enabled && settings.hideChannelButton);
 
   function renderHover() {
     const box = hovered?.card.isConnected && page.findThumbnail(hovered.card)?.getBoundingClientRect();
@@ -337,12 +375,15 @@
     const video = hovered.video;
     hover.body.style.left = `${box.left + 8}px`;
     hover.body.style.top = `${Math.max(56, box.top + 8)}px`;
-    hover.body.replaceChildren(iconButton(listed ? 'added' : 'add',
-      listed ? 'Remove from your list' : 'Add to your list', () => toggle(video), { class: listed ? 'on' : null }));
+    hover.body.replaceChildren(
+      isOn() ? iconButton(listed ? 'added' : 'add',
+        listed ? 'Remove from your list' : 'Add to your list', () => toggle(video), { class: listed ? 'on' : null }) : '',
+      canHide() && video.channel && page.currentSurface()
+        ? iconButton('hide', `Hide videos from ${video.channel}`, () => hideChannel(video.channel)) : '');
   }
 
   function onPointerOver(event) {
-    if (!isOn() || event.target === hover.host || page.isPreview(event.target)) return;
+    if (!(isOn() || canHide()) || event.target === hover.host || page.isPreview(event.target)) return;
     const card = event.target instanceof Element ? page.findCard(event.target) : null;
     const video = card && page.readCard(card);
     if (!video && !hovered) return;

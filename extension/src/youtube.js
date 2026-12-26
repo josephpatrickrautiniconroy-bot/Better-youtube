@@ -40,6 +40,8 @@
       channelIds: [...new Set(findAll(about, 'browseId'))].filter((id) => CHANNEL_ID.test(id)),
       length: findAll(lockup.contentImage, 'thumbnailBadgeViewModel').map((b) => b.text).find((t) => LENGTH.test(t)) || '',
       progress: findAll(lockup.contentImage, 'startPercent')[0] || 0,
+      live: findAll(lockup.contentImage, 'badgeStyle').includes('THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE'),
+      info: texts.slice(named ? 1 : 0).filter(Boolean).join(' · '),
       ageDays: texts.map(queue.parseAge).find((age) => age !== null) ?? null,
     };
   }
@@ -57,20 +59,57 @@
     };
   }
 
+  const runs = (text) => text?.simpleText || text?.runs?.map((r) => r.text).join('') || '';
+
+  // Search results and YouTube's page of live videos.
+  function readResult(item) {
+    const badges = [...findAll(item.badges, 'style'), ...findAll(item.thumbnailOverlays, 'style')];
+    return {
+      id: item.videoId,
+      title: runs(item.title),
+      channel: runs(item.ownerText || item.shortBylineText),
+      channelIds: [...new Set(findAll(item.ownerText, 'browseId'))].filter((id) => CHANNEL_ID.test(id)),
+      length: runs(item.lengthText),
+      progress: 0,
+      live: badges.some((style) => style === 'LIVE' || style === 'BADGE_STYLE_TYPE_LIVE_NOW'),
+      isShort: findAll(item.navigationEndpoint, 'url').some((url) => String(url).startsWith('/shorts/')),
+      info: [runs(item.shortViewCountText), runs(item.publishedTimeText)].filter(Boolean).join(' · '),
+    };
+  }
+
+  const isVideo = (video) => video && queue.VIDEO_ID.test(video.id) && video.title;
+
+  function readResults(data) {
+    return findAll(data.contents, 'videoRenderer').map(readResult).filter(isVideo);
+  }
+
+  // Shorts don't say which channel they're from.
+  function readShorts(data) {
+    return findAll(data.contents, 'shortsLockupViewModel').map((item) => ({
+      id: findAll(item.onTap, 'videoId')[0],
+      title: item.overlayMetadata?.primaryText?.content || '',
+      channel: '',
+      info: item.overlayMetadata?.secondaryText?.content ||
+        findAll(item.overlayMetadata?.secondRow, 'content').join(' · '),
+      image: findAll(item.thumbnailViewModel, 'url')[0] || '',
+      isShort: true,
+    })).filter(isVideo);
+  }
+
   function readVideos(data) {
     return [
       ...findAll(data.contents, 'playlistVideoRenderer').map(readPlaylistItem),
       ...findAll(data.contents, 'lockupViewModel').map(readLockup),
-    ].filter((video) => video && queue.VIDEO_ID.test(video.id) && video.title);
+    ].filter(isVideo);
   }
 
   class SignedOut extends Error {}
 
-  async function load(path) {
-    const response = await fetch(path, { credentials: 'same-origin' });
+  async function load(path, signedIn = true) {
+    const response = await fetch(path, { credentials: signedIn ? 'same-origin' : 'omit' });
     if (!response.ok) throw new Error(`YouTube answered ${response.status}`);
     const html = await response.text();
-    if (html.includes('"LOGGED_IN":false')) throw new SignedOut();
+    if (signedIn && html.includes('"LOGGED_IN":false')) throw new SignedOut();
     return html;
   }
 
@@ -79,6 +118,23 @@
   const history = () => videosAt('/feed/history');
   const subscriptions = () => videosAt('/feed/subscriptions');
   const watchLater = () => videosAt('/playlist?list=WL');
+
+  const subscribedShorts = async () => readShorts(pageData(await load('/feed/subscriptions/shorts')));
+
+  // The first screen of the channels you follow.
+  const subscribedChannels = async () =>
+    findAll(pageData(await load('/feed/channels')).contents, 'channelRenderer').map((c) => runs(c.title)).filter(Boolean);
+
+  // Searches are made signed out, so they don't end up in your search history.
+  const FILTERS = { video: 'EgIQAQ==', short: 'EgIQCQ==', live: 'EgJAAQ==' };
+  async function search(words, kind) {
+    const query = new URLSearchParams({ search_query: words, sp: FILTERS[kind] });
+    const data = pageData(await load(`/results?${query}`, false));
+    return kind === 'short' ? readShorts(data) : readResults(data);
+  }
+
+  const LIVE_PAGE = '/channel/UC4R8DWoMoI7CAwX8_LjQHig';
+  const liveNow = async () => readResults(pageData(await load(LIVE_PAGE, false))).filter((video) => video.live);
 
   // Latest uploads from one channel, and whether its bell is still set to All.
   async function channel(id, name) {
@@ -90,6 +146,7 @@
     };
   }
 
-  root.BetterYT.youtube = { history, subscriptions, watchLater, channel, SignedOut, CHANNEL_ID, pageData, readVideos };
+  root.BetterYT.youtube = { history, subscriptions, watchLater, channel, subscribedShorts, subscribedChannels, search, liveNow,
+    SignedOut, CHANNEL_ID, pageData, readVideos, readResults, readShorts };
   if (typeof module !== 'undefined') module.exports = root.BetterYT.youtube;
 })(globalThis);

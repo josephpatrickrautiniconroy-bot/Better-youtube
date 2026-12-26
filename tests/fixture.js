@@ -15,14 +15,14 @@ function details({ channel, collab }, surface) {
 }
 
 function card(video, surface) {
-  const { id, title, list, progress } = video;
+  const { id, title, list, progress, live } = video;
   const href = `/watch?v=${id}${list ? `&amp;list=${list}` : ''}`;
   const bar = progress
     ? `<yt-thumbnail-overlay-progress-bar-view-model><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar">
        <div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width: ${progress}%;"></div></div></yt-thumbnail-overlay-progress-bar-view-model>` : '';
   return `<yt-lockup-view-model class="ytLockupViewModelWrapper"><div class="ytLockupViewModelHost">
     <a href="${href}" class="ytLockupViewModelContentImage" tabindex="-1" aria-hidden="true">
-      <yt-thumbnail-view-model style="display:block;height:140px;background:#567">${bar}</yt-thumbnail-view-model></a>
+      <yt-thumbnail-view-model style="display:block;height:140px;background:#567">${bar}${live ? '<badge-shape class="ytBadgeShapeThumbnailLive">LIVE</badge-shape>' : ''}</yt-thumbnail-view-model></a>
     <yt-lockup-metadata-view-model>
       <h3 class="ytLockupMetadataViewModelHeadingReset" title="${escape(title)}">
         <a href="${href}" class="ytLockupMetadataViewModelTitle"><span role="text">${escape(title)}</span></a></h3>
@@ -66,7 +66,7 @@ function playerPage() {
       #comments { height: 3000px }</style></head><body>${MASTHEAD}
     <input id="search">
     <ytd-watch-flexy><ytd-player><div id="movie_player"><div class="html5-video-container"><video autoplay></video></div>
-      <div class="ytp-chrome-bottom"><button id="play">Play</button><button class="ytp-next-button">Next</button><button class="ytp-size-button">Size</button></div></div></ytd-player>
+      <div class="ytp-chrome-bottom"><button id="play">Play</button><button class="ytp-next-button">Next</button><button class="ytp-size-button">Size</button><button><div class="ytp-autonav-toggle-button" aria-checked="true">Auto</div></button></div></div></ytd-player>
     <div id="below"><ytd-watch-metadata><h1 id="title">Half watched</h1></ytd-watch-metadata><ytd-comments id="comments">Comments</ytd-comments></div>
     <div id="secondary"><ytd-playlist-panel-renderer><div id="items">
       ${['one', 'two', 'three'].map((id) => `<ytd-playlist-panel-video-renderer ${id === 'two' ? 'selected' : ''}><a data-id="${id}" href="/watch?v=${id}&amp;list=PL1">${id}</a></ytd-playlist-panel-video-renderer>`).join('')}
@@ -83,6 +83,7 @@ function playerPage() {
       player.setPlaybackQualityRange = (v) => calls.push(['quality', v]);
       document.querySelector('#play').onclick = () => video.play();
       document.querySelector('.ytp-size-button').onclick = () => document.querySelector('ytd-watch-flexy').toggleAttribute('theater');
+      document.querySelector('.ytp-autonav-toggle-button').onclick = (e) => { e.target.ariaChecked = String(e.target.ariaChecked !== 'true'); };
       for (const a of document.querySelectorAll('[data-id]')) a.onclick = (e) => { e.preventDefault(); clicked.push(a.dataset.id); };
       // Recorded clips don't say how long they are until the end has been read.
       fetch('/clip.webm').then((r) => r.blob()).then(async (blob) => {
@@ -156,4 +157,24 @@ function channelsPage(channels) {
     </script>`;
 }
 
-module.exports = { homePage, watchPage, playerPage, item, historyPage, uploadsPage, savedPage, channelsPage };
+const resultsPage = (videos) => withData(videos.map(({ id, title, channel, length, live, short }) => ({
+  videoRenderer: {
+    videoId: id, title: { runs: [{ text: title }] }, ownerText: { runs: [{ text: channel }] },
+    ...(length ? { lengthText: { simpleText: length } } : {}),
+    ...(live ? { badges: [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_LIVE_NOW', label: 'LIVE' } }] }
+      : { shortViewCountText: { simpleText: '41K' }, publishedTimeText: { simpleText: '5mo ago' } }),
+    navigationEndpoint: { commandMetadata: { webCommandMetadata: { url: short ? `/shorts/${id}` : `/watch?v=${id}` } } },
+  },
+})));
+
+const shortsPage = (videos) => withData(videos.map(({ id, title }) => ({
+  shortsLockupViewModel: {
+    onTap: { innertubeCommand: { reelWatchEndpoint: { videoId: id } } },
+    overlayMetadata: { primaryText: { content: title }, secondRow: { metadataParts: [{ text: { content: '13K views' } }] } },
+    thumbnailViewModel: { thumbnailViewModel: { image: { sources: [{ url: 'https://i.ytimg.com/vi/x/oar2.jpg' }] } } },
+  },
+})));
+
+const followedPage = (names) => withData(names.map((name) => ({ channelRenderer: { title: { simpleText: name } } })));
+
+module.exports = { resultsPage, shortsPage, followedPage, homePage, watchPage, playerPage, item, historyPage, uploadsPage, savedPage, channelsPage };

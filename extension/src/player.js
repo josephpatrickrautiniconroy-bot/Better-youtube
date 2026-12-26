@@ -398,7 +398,7 @@
       applyDark(html);
       return;
     }
-    const look = HIDE.filter((key) => settings[key]);
+    const look = [...HIDE, 'setPerRow'].filter((key) => settings[key]);
     if (onWatch()) {
       if (cinema) look.push('cinema');
       if (wide) look.push('wide');
@@ -408,6 +408,7 @@
     }
     html.setAttribute('data-byt-look', look.join(' '));
     html.setAttribute('data-byt-corner', settings.miniCorner);
+    html.style.setProperty('--byt-per-row', settings.perRow);
     html.style.setProperty('--byt-mini-width', `${settings.miniWidth}px`);
     const filter = filterCss();
     setText(style, themes.css(settings) + (filter === 'none' ? '' : `\n#movie_player video { filter: ${filter} !important; }`));
@@ -668,6 +669,12 @@
     if (settings.setVolume && !applied.volume) {
       applied.volume = true;
       ask({ do: 'volume', value: settings.defaultVolume });
+    }
+    // YouTube's own switch in the player. Turning it back on lasts until the next video.
+    const upNext = settings.stopUpNext && !applied.upNext && document.querySelector('#movie_player .ytp-autonav-toggle-button');
+    if (upNext) {
+      applied.upNext = true;
+      if (upNext.getAttribute('aria-checked') === 'true') upNext.click();
     }
     const quality = document.fullscreenElement && settings.qualityFull !== 'same' ? settings.qualityFull : settings.quality;
     if (quality !== 'auto' && applied.quality !== quality) {

@@ -26,6 +26,9 @@
   // View counts and dates carry an aria-label ("148 thousand views"); names don't.
   const CHANNEL_TEXT = 'yt-content-metadata-view-model [role="text"]:not([aria-label])';
 
+  const LIVE = '.ytBadgeShapeThumbnailLive, ytd-thumbnail-overlay-time-status-renderer[overlay-style="LIVE"]';
+  const SHORT = 'ytd-browse[page-subtype="home"] ytm-shorts-lockup-view-model';
+
   function currentSurface() {
     return Object.keys(SURFACES).find((name) => SURFACES[name].matches()) || null;
   }
@@ -58,7 +61,27 @@
       isList: Boolean(list),
       channel: readChannel(el),
       progress: parseFloat(el.querySelector(PROGRESS)?.style.width) || 0,
+      live: Boolean(el.querySelector(LIVE)),
     };
+  }
+
+  // The Shorts YouTube put on the home page.
+  function readHomeShorts() {
+    return [...document.querySelectorAll(SHORT)].map((el) => {
+      const link = el.querySelector('a[title][href^="/shorts/"]');
+      return link && {
+        id: link.getAttribute('href').split(/[/?]/)[2],
+        title: link.title,
+        channel: '',
+        info: el.querySelector('[class*="MetadataSubhead"]')?.textContent.trim() || '',
+        isShort: true,
+      };
+    }).filter((video) => video?.id);
+  }
+
+  // Where the tabs go: just above the videos on the home page.
+  function findHomeVideos() {
+    return document.querySelector('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer > #contents');
   }
 
   // The video being watched right now, or null during ads and livestreams.
@@ -73,7 +96,8 @@
 
   // Any video on any page: home, search, channels, playlists, beside a video.
   const CARD = 'yt-lockup-view-model, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ' +
-    'ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer';
+    'ytd-playlist-video-renderer, ytd-playlist-panel-video-renderer, ' +
+    'better-youtube[data-part="card"]'; // our own, see cards.js
   const THUMBNAIL = 'yt-thumbnail-view-model, ytd-thumbnail';
   const LENGTH = /^\d+(:\d\d)+$/;
 
@@ -82,7 +106,7 @@
   }
 
   function findThumbnail(card) {
-    return card.querySelector(THUMBNAIL);
+    return card.shadowRoot?.querySelector('.thumb') || card.querySelector(THUMBNAIL);
   }
 
   // The clip that plays when you rest the pointer on a video lies on top of its card.
@@ -92,6 +116,7 @@
 
   // Like readVideo, but a video inside a playlist counts as itself.
   function readCard(card) {
+    if (card.bytVideo) return card.bytVideo;
     const video = readVideo(card);
     if (!video) return null;
     if (video.isList) {
@@ -135,7 +160,7 @@
   }
 
   root.BetterYT.page = {
-    currentSurface, findItems, readVideo, readPlayer,
+    currentSurface, findItems, readVideo, readPlayer, readHomeShorts, findHomeVideos,
     findCard, findThumbnail, isPreview, readCard, readPlaying, readLoadedPage, findTopBar,
   };
 })(globalThis);

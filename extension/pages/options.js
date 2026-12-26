@@ -8,6 +8,7 @@
 
   // How each list setting is written in its text box.
   const LISTS = {
+    hiddenChannels: { parse: (t) => t.split('\n'), format: (v) => v.join('\n') },
     alwaysShowChannels: { parse: (t) => t.split('\n'), format: (v) => v.join('\n') },
     ignoredWords: { parse: (t) => t.split(/[,\n]/), format: (v) => v.join(', ') },
     topicGroups: { parse: core.parseTopicGroups, format: core.formatTopicGroups },

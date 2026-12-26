@@ -10,6 +10,7 @@
   const SEEN_GAP = 30 * 60 * 1000; // reloading the page twice doesn't count as seeing a video twice
   const MAX_SEEN = 5000;
   const MAX_WATCHED = 20000;
+  const MAX_FAMILIAR = 5000;
 
   async function loadSettings() {
     return core.normalizeSettings((await area.get('settings')).settings);
@@ -40,9 +41,17 @@
   function addSeen(ids, now) {
     return update('seen', MAX_SEEN, (map) => {
       for (const id of ids) {
-        const [count, last] = map[id] || [0, 0];
-        if (now - last >= SEEN_GAP) map[id] = [count + 1, now];
+        const [count, last, interest = 0] = map[id] || [0, 0];
+        if (!count || now - last >= SEEN_GAP) map[id] = [count + 1, now, interest];
       }
+    });
+  }
+
+  // Remembers the most you did with a video: core.HOVERED or core.CLICKED.
+  function addInterest(id, interest, now) {
+    return update('seen', MAX_SEEN, (map) => {
+      const [count, last, before = 0] = map[id] || [0, now];
+      map[id] = [count, last, Math.max(before, interest)];
     });
   }
 
@@ -53,7 +62,38 @@
   }
 
   async function clearHistory() {
-    await area.remove(['seen', 'watched']);
+    await area.remove(['seen', 'watched', 'familiar', 'discover']);
+  }
+
+  // Saves one or two settings without touching the rest.
+  function changeSettings(change) {
+    return locked(async () => {
+      const settings = await loadSettings();
+      await saveSettings({ ...settings, ...change(settings) });
+    });
+  }
+
+  // ---- New channels ----
+
+  // Channels you watch or follow: { key: [1, lastTime] }
+  async function loadFamiliar() {
+    return (await area.get('familiar')).familiar || {};
+  }
+
+  function addFamiliar(names, now) {
+    return update('familiar', MAX_FAMILIAR, (map) => {
+      for (const name of names) if (core.channelKey(name)) map[core.channelKey(name)] = [1, now];
+    });
+  }
+
+  // { read: time, pool: videos from new channels, topics: words from what you watched }
+  async function loadDiscover() {
+    const { discover } = await area.get('discover');
+    return { read: discover?.read || 0, pool: discover?.pool || [], topics: discover?.topics || [] };
+  }
+
+  async function saveDiscover(discover) {
+    await area.set({ discover });
   }
 
   // ---- Your list ----
@@ -99,7 +139,8 @@
   }
 
   root.BetterYT.storage = {
-    api, loadSettings, saveSettings, loadHistory, addSeen, addWatched, clearHistory,
+    api, loadSettings, saveSettings, loadHistory, addSeen, addInterest, addWatched, clearHistory,
+    changeSettings, loadFamiliar, addFamiliar, loadDiscover, saveDiscover,
     loadQueue, updateQueue, clearQueue, loadBells, updateBells, loadLastCheck, saveLastCheck,
   };
 })(globalThis);

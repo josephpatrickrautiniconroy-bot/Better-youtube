@@ -55,8 +55,7 @@
   }
 
   enabled.addEventListener('change', async () => {
-    const settings = await storage.loadSettings();
-    await storage.saveSettings({ ...settings, enabled: enabled.checked });
+    await storage.changeSettings(() => ({ enabled: enabled.checked }));
     // The page hears about the change on its own; give it a moment first.
     setTimeout(async () => render(await ask({ type: 'status' }), enabled.checked), 150);
   });
@@ -75,6 +74,17 @@
     window.close();
   });
 
-  enabled.checked = (await storage.loadSettings()).enabled;
+  const settings = await storage.loadSettings();
+  for (const field of document.querySelectorAll('[data-setting]')) {
+    const key = field.dataset.setting;
+    if (field.type === 'checkbox') field.checked = settings[key];
+    else field.value = settings[key];
+    field.addEventListener('change', () =>
+      storage.changeSettings(() => ({ [key]: field.type === 'checkbox' ? field.checked : field.value })));
+  }
+  for (const el of document.querySelectorAll('[data-value]')) {
+    el.textContent = `(${settings[el.dataset.value]}${el.dataset.unit})`;
+  }
+  enabled.checked = settings.enabled;
   render(await ask({ type: 'status' }), enabled.checked);
 })();

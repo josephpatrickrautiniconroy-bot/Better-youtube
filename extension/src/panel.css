@@ -56,10 +56,26 @@ svg {
 .bar .on { color: var(--accent); }
 
 /* Add button on a video */
-.hover { position: fixed; z-index: 2100; }
+.hover { position: fixed; z-index: 2100; display: flex; gap: 4px; }
 .hover button { padding: 4px; border-radius: 8px; background: rgb(0 0 0 / 0.8); color: #fff; }
 .hover button:hover { background: #000; }
 .hover .on { color: #4fd0be; }
+
+/* Message after hiding a channel */
+.toast > div {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  z-index: 2300;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 48px);
+  padding: 10px 12px 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
 
 /* Panel */
 .drawer { display: none; }

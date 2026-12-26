@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
 
-  const { queue, storage, youtube } = root.BetterYT;
+  const { core, queue, storage, youtube } = root.BetterYT;
 
   const CHECK_EVERY = 30 * 60 * 1000;
   const CHANNEL_EVERY = 24 * 60 * 60 * 1000;
@@ -36,7 +36,8 @@
       });
     }
     const { watched } = await storage.loadHistory();
-    return queue.pickNew(found, watched, settings).sort((a, b) => a.ageDays - b.ageDays);
+    const wanted = found.filter((video) => !core.isHiddenChannel(video.channel, settings));
+    return queue.pickNew(wanted, watched, settings).sort((a, b) => a.ageDays - b.ageDays);
   }
 
   // Runs in one tab at a time. Returns what couldn't be read, or null if it didn't run.

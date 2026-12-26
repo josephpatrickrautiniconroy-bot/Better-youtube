@@ -93,6 +93,19 @@ test('speed: buttons, keys, wheel, and a starting speed', async () => {
   await page.close();
 });
 
+test('turns off YouTube\'s own autoplay only when asked', async () => {
+  const state = '.ytp-autonav-toggle-button';
+  let page = await watch({});
+  await page.waitForTimeout(700);
+  assert.equal(await page.getAttribute(state, 'aria-checked'), 'true');
+  await page.close();
+  page = await watch({ stopUpNext: true });
+  await page.waitForSelector(`${state}[aria-checked="false"]`);
+  await page.waitForTimeout(700);
+  assert.equal(await page.getAttribute(state, 'aria-checked'), 'false');
+  await page.close();
+});
+
 test('leaves ads alone, then applies the speed when the video starts', async () => {
   const page = await watch({ setSpeed: true, defaultSpeed: 2 }, `${WATCH}&ad=1`);
   await page.waitForTimeout(700);

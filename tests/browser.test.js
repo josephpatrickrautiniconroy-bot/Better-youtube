@@ -4,16 +4,22 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { homePage, watchPage, item, historyPage, uploadsPage, savedPage, channelsPage } = require('./fixture.js');
+const { homePage, watchPage, item, historyPage, uploadsPage, savedPage, channelsPage, resultsPage, shortsPage, followedPage } = require('./fixture.js');
 
 const EXTENSION = path.join(__dirname, '..', 'extension');
 const HOME = 'https://www.youtube.com/';
+const LIVE_PAGE = '/channel/UC4R8DWoMoI7CAwX8_LjQHig';
 
 let context;
 let extensionId;
 let settingsPage; // stays open so tests can reach extension storage
 let html = '';
 let pages = {}; // what the extension gets when it reads YouTube in the background
+
+function answer(url) {
+  const page = pages[url.pathname] ?? html;
+  return typeof page === 'function' ? page(url) : page;
+}
 
 before(async () => {
   context = await chromium.launchPersistentContext('', {
@@ -23,7 +29,7 @@ before(async () => {
       '--host-resolver-rules=MAP www.youtube.com ~NOTFOUND', '--no-proxy-server'], // never the real site
   });
   await context.route('https://www.youtube.com/**', (route) =>
-    route.fulfill({ contentType: 'text/html; charset=utf-8', body: pages[new URL(route.request().url()).pathname] ?? html }));
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: answer(new URL(route.request().url())) }));
   await context.route('https://i.ytimg.com/**', (route) => route.fulfill({
     contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#567"/></svg>',
   }));
@@ -38,11 +44,13 @@ before(async () => {
 after(() => context?.close());
 
 beforeEach(async () => {
-  pages = { '/feed/history': historyPage([]), '/feed/subscriptions': uploadsPage([]), '/playlist': savedPage([]) };
+  pages = { '/feed/history': historyPage([]), '/feed/subscriptions': uploadsPage([]), '/playlist': savedPage([]),
+    '/feed/channels': followedPage([]), '/feed/subscriptions/shorts': shortsPage([]), '/results': resultsPage([]), [LIVE_PAGE]: resultsPage([]) };
   await settingsPage.evaluate(() => chrome.storage.local.clear());
   await store({ settings: { channelMax: 2 } });
 });
 
+const vid = (n) => String(n).padEnd(11, '_');
 const store = (data) => settingsPage.evaluate((d) => chrome.storage.local.set(d), data);
 const stored = (key) => settingsPage.evaluate(async (k) => (await chrome.storage.local.get(k))[k], key);
 
@@ -93,7 +101,7 @@ test('handles videos loaded while scrolling and cards reused for another video',
 test('settings changes apply to an open page', async () => {
   const page = await open(homePage(FEED));
   await waitHidden(page, ['a2', 'a4']);
-  await store({ settings: { channelMax: 1 } });
+  await store({ settings: { version: 5, channelMax: 1 } });
   await waitHidden(page, ['a2', 'a3', 'a4']);
   await store({ settings: { mode: 'dim', channelMax: 2 } });
   await waitHidden(page, []);
@@ -113,7 +121,7 @@ test('counts videos on screen, and hides them once shown too often', async () =>
   await page.waitForTimeout(5000);
   assert.equal((await stored('seen')).a1[0], 1, 'a quick reload is not a second time');
   const earlier = Date.now() - 3600_000;
-  await store({ seen: { a1: [3, earlier] } });
+  await store({ seen: { a1: [5, earlier] } });
   await page.reload();
   await waitHidden(page, ['a1', 'a2']);
   await page.close();
@@ -201,9 +209,109 @@ test('popup lists what was hidden and can show it faded', async () => {
   await page.close();
 });
 
+// ---- New channels, hidden channels and tabs ----
+
+const known = (n) => ({ id: vid(`k${n}`), title: `Unique${n}x thing`, channel: `Known${n}x` });
+
+// Answers each kind of search with its own videos.
+function searches(url) {
+  const kind = { 'EgIQCQ==': 'short', 'EgJAAQ==': 'live' }[url.searchParams.get('sp')] || 'video';
+  if (kind === 'short') return shortsPage([{ id: vid('short2'), title: 'Found Short' }]);
+  if (kind === 'live') return resultsPage([{ id: vid('live2'), title: 'Found stream', channel: 'Streamer', live: true }]);
+  return resultsPage([1, 2, 3, 4].map((n) => ({ id: vid(`new${n}`), title: `Fresh${n}y idea`, channel: `New${n}x`, length: '9:00' })));
+}
+
+test('mixes in videos from new channels, found from what you watched', async () => {
+  const videos = Array.from({ length: 12 }, (_, i) => known(i));
+  pages['/feed/history'] = historyPage([{ id: vid('h'), title: 'Sharpening chisels', channel: 'Known0x', length: '10:00' }]);
+  pages['/feed/channels'] = followedPage(videos.map((v) => v.channel));
+  pages['/results'] = searches;
+  const page = await open(homePage(videos));
+  await page.waitForFunction(() => document.querySelectorAll('[data-byt="swap"] > better-youtube').length === 3);
+  const card = page.locator('[data-byt="swap"]').first();
+  assert.equal(await card.getAttribute('id'), `card-${vid('k3')}`);
+  assert.ok(await card.locator('yt-lockup-view-model').isHidden());
+  assert.equal(await card.getByRole('link', { name: /Fresh\dy idea/ }).getAttribute('href'), `https://www.youtube.com/watch?v=${vid('new1')}`);
+  await card.locator('.thumb').hover();
+  await page.getByRole('button', { name: 'Hide videos from New1x' }).waitFor();
+  await page.waitForTimeout(4500);
+  assert.deepEqual((await stored('seen'))[vid('new1')].filter((_, i) => i !== 1), [1, 1], 'shown once and pointed at');
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: path.join(process.env.SCREENSHOTS, 'mix.png') });
+  await store({ settings: { version: 5, mixNew: false } });
+  await page.waitForFunction(() => !document.querySelector('better-youtube[data-part="card"]'));
+  await page.close();
+});
+
+test('hides a channel from its button, and undoes it', async () => {
+  const page = await open(homePage(FEED));
+  await waitHidden(page, ['a2', 'a4']);
+  await page.hover('#card-a1 yt-thumbnail-view-model');
+  await page.getByRole('button', { name: 'Hide videos from Woods' }).click();
+  await waitHidden(page, ['a1', 'a2', 'a3', 'a4']);
+  assert.deepEqual((await stored('settings')).hiddenChannels, ['Woods']);
+  await page.getByText('Videos from Woods are hidden now.').waitFor();
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: path.join(process.env.SCREENSHOTS, 'toast.png') });
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await waitHidden(page, ['a2', 'a4']);
+  await store({ settings: { version: 5, hiddenChannels: ['Woods'], watchLater: false } });
+  html = watchPage(FEED);
+  await page.goto(`${HOME}watch?v=zz`);
+  await page.waitForFunction(() => document.querySelectorAll('[data-byt="hide"]').length === 3);
+  await page.hover('#secondary yt-lockup-view-model >> nth=4');
+  await page.getByRole('button', { name: 'Hide videos from Keys' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Add to your list' }).count(), 0);
+  await page.close();
+});
+
+test('Shorts and live videos get their own tabs', async () => {
+  const body = homePage([...FEED, { id: vid('live1'), title: 'On air', channel: 'Radio', live: true }]).replace('<div id="contents">',
+    `<div id="contents"><ytd-rich-section-renderer id="shelf"><ytm-shorts-lockup-view-model><a href="/shorts/${vid('short1')}" title="Home Short">Home Short</a></ytm-shorts-lockup-view-model></ytd-rich-section-renderer>`);
+  pages['/feed/history'] = historyPage([{ id: vid('h'), title: 'Sharpening chisels', channel: 'Woods', length: '10:00' }]);
+  pages['/results'] = searches;
+  await store({ settings: { version: 5, mixNew: false, hideSections: false } });
+  const page = await open(body);
+  await waitHidden(page, ['a2', 'a4', vid('live1')]);
+  assert.ok(await page.locator('#shelf').isHidden());
+  await settingsPage.waitForFunction(async () => (await chrome.storage.local.get('discover')).discover?.topics.length);
+  await page.getByRole('tab', { name: 'Shorts' }).click();
+  await page.getByRole('link', { name: 'Found Short' }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Home Short' }).getAttribute('href'), `https://www.youtube.com/shorts/${vid('short1')}`);
+  assert.ok(await page.locator('#card-a1').isHidden());
+  await page.getByRole('tab', { name: 'Shorts' }).press('ArrowRight');
+  await page.getByRole('link', { name: 'Found stream' }).waitFor();
+  await page.getByRole('link', { name: 'On air' }).waitFor();
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: path.join(process.env.SCREENSHOTS, 'live.png') });
+  await page.getByRole('tab', { name: 'Videos' }).click();
+  await page.locator('#card-a1').waitFor();
+  assert.equal(await page.locator('better-youtube[data-part="card"]').count(), 0);
+  await store({ settings: { version: 5, mixNew: false, liveTab: false, shortsTab: false, hideSections: false } });
+  await page.locator('#shelf').waitFor();
+  assert.equal(await page.getByRole('tab').count(), 0);
+  await page.close();
+});
+
+test('opening a video counts as interest, and quick switches save', async () => {
+  const page = await open(watchPage([]), `${HOME}watch?v=${vid('o')}`);
+  await settingsPage.waitForFunction(async (id) => (await chrome.storage.local.get('seen')).seen?.[id]?.[2] === 2, vid('o'));
+  await page.close();
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/pages/popup.html`);
+  await popup.getByText('Quick switches').click();
+  if (process.env.SCREENSHOTS) {
+    await popup.setViewportSize({ width: 340, height: 640 });
+    await popup.screenshot({ path: path.join(process.env.SCREENSHOTS, 'switches.png') });
+  }
+  await popup.getByLabel('Corner player when I scroll').check();
+  await popup.getByLabel('Theme').selectOption('ocean');
+  await settingsPage.waitForFunction(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    return settings.miniOnScroll && settings.theme === 'ocean' && settings.channelMax === 2;
+  });
+  await popup.close();
+});
+
 // ---- Your list ----
 
-const vid = (n) => String(n).padEnd(11, '_');
 const listed = (n, over = {}) => ({ id: vid(n), title: `Video ${n}`, channel: 'Someone', length: '10:00', progress: 0, source: 'saved', added: 1, ...over });
 const listIds = async () => ((await stored('queue'))?.items || []).map((i) => i.id.replace(/_+$/, ''));
 async function waitList(want) {
@@ -358,6 +466,8 @@ test('turning the list off takes it off the page', async () => {
   const page = await open(homePage(FEED));
   await page.getByRole('button', { name: /^Your list/ }).waitFor();
   await store({ settings: { watchLater: false } });
+  await page.waitForFunction(() => !document.querySelector('better-youtube:is([data-part="bar"], [data-part="drawer"])'));
+  await store({ settings: { enabled: false } });
   await page.waitForFunction(() => !document.querySelector('better-youtube'));
   await page.close();
 });

@@ -5,6 +5,10 @@
 
   const DAY = 24 * 60 * 60 * 1000;
 
+  // Goes up when defaults change, so that saved copies of the old ones move along.
+  const VERSION = 5;
+  const OLD_DEFAULTS = { seenLimit: 3, channelMax: 1, topicMax: 2 };
+
   // Every setting, its default, and the range it accepts.
   const DEFAULTS = {
     enabled: true,
@@ -16,17 +20,27 @@
     watchedPercent: 70,
 
     hideSeen: true,
-    seenLimit: 3,
+    seenLimit: 5, // for videos you ignored
+    seenLimitHovered: 10,
+    seenLimitClicked: 15,
     seenForgetDays: 30,
 
     limitChannels: true,
-    channelMax: 1,
+    channelMax: 2,
 
     limitTopics: true,
-    topicMax: 2,
+    topicMax: 5,
 
     windowSize: 60, // channel and topic limits apply to each run of this many shown videos
 
+    mixNew: true,
+    newPercent: 30, // how much of the home page comes from channels you don't watch yet
+
+    shortsTab: true,
+    liveTab: true,
+
+    hideChannelButton: true,
+    hiddenChannels: [],
     alwaysShowChannels: [],
     ignoredWords: [],
     topicGroups: [], // [{ name: 'Golf', words: ['golf', 'pga tour'] }]
@@ -68,6 +82,7 @@
     no60fps: false,
     onlyH264: false,
     autoplay: 'normal',
+    stopUpNext: false,
     pauseOthers: false,
     playerSize: 'normal',
     autoCinema: false,
@@ -96,6 +111,8 @@
     hideCards: false,
     hideShorts: false,
     shortsAsVideos: false,
+    setPerRow: false,
+    perRow: 4,
     expandDescription: false,
     newestComments: false,
     theme: 'off',
@@ -131,9 +148,16 @@
   };
   DEFAULTS.shortcuts = SHORTCUTS;
 
+  DEFAULTS.version = VERSION;
+
   const RANGES = {
+    version: [1, 1000],
     watchedPercent: [5, 100],
-    seenLimit: [1, 50],
+    seenLimit: [1, 100],
+    seenLimitHovered: [1, 100],
+    seenLimitClicked: [1, 100],
+    newPercent: [5, 90],
+    perRow: [1, 10],
     seenForgetDays: [1, 365],
     channelMax: [1, 50],
     topicMax: [1, 50],
@@ -165,6 +189,7 @@
   // loading more videos forever to fill a page that never gets any longer.
   const BREATHER_AFTER = 40;
   const BREATHER_LENGTH = 12;
+  const ALWAYS_HIDE = new Set(['blocked', 'live']); // never let through by a breather, or faded instead of hidden
 
   // Words too common in titles and channel names to count as a topic.
   const COMMON_WORDS = new Set((
@@ -255,7 +280,10 @@
 
   // Turns whatever is in storage into a complete, valid settings object.
   function normalizeSettings(raw) {
-    const input = raw && typeof raw === 'object' ? raw : {};
+    const input = raw && typeof raw === 'object' ? { ...raw } : {};
+    if (!(input.version >= VERSION)) {
+      for (const [key, old] of Object.entries(OLD_DEFAULTS)) if (input[key] === old) delete input[key];
+    }
     const out = {};
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       if (typeof fallback === 'boolean') out[key] = typeof input[key] === 'boolean' ? input[key] : fallback;
@@ -271,6 +299,8 @@
       const chosen = input.shortcuts?.[action];
       return [action, typeof chosen === 'string' ? chosen.slice(0, 40) : key];
     }));
+    out.version = VERSION;
+    out.hiddenChannels = textList(input.hiddenChannels);
     out.alwaysShowChannels = textList(input.alwaysShowChannels);
     out.ignoredWords = textList(input.ignoredWords);
     out.topicGroups = (Array.isArray(input.topicGroups) ? input.topicGroups : [])
@@ -297,6 +327,21 @@
     return normalizeText(name).replace(/^@/, '');
   }
 
+  function isHiddenChannel(name, settings) {
+    const key = channelKey(name);
+    return Boolean(key) && settings.hiddenChannels.some((hidden) => channelKey(hidden) === key);
+  }
+
+  // How often a video may be shown, going by the most you ever did with it.
+  const IGNORED = 0;
+  const HOVERED = 1;
+  const CLICKED = 2;
+
+  function seenLimitFor(interest, settings) {
+    if (interest >= CLICKED) return settings.seenLimitClicked;
+    return interest >= HOVERED ? settings.seenLimitHovered : settings.seenLimit;
+  }
+
   // Is any of `keys` already used `max` times in the most recent shown videos?
   function overLimit(recent, field, keys, max) {
     for (const key of keys) {
@@ -311,26 +356,48 @@
    * Decide what to do with each video, in page order. The answer for one video
    * depends only on the ones above it, so nothing changes as more load below.
    *
-   * videos:  [{ id, title, channel, progress, isList }]
-   * history: { seen: { id: [count, lastTime] }, watched: { id: [percent, lastTime] } }
-   * Returns one { hide, reason, detail } per video.
+   * videos:   [{ id, title, channel, progress, isList, live }]
+   * history:  { seen: { id: [count, lastTime, interest] }, watched: { id: [percent, lastTime] } }
+   * discover: { pool: videos from new channels, familiar: Set of channel keys you know }
+   * Returns one { hide, reason, detail } per video. With `swap`, that video from the
+   * pool takes the place of the hidden one.
    */
-  function planFeed(videos, history, settings, now) {
+  function planFeed(videos, history, settings, now, discover = null) {
+    const hiddenChannels = new Set(settings.hiddenChannels.map(channelKey));
     const alwaysShow = new Set(settings.alwaysShowChannels.map(channelKey));
     const onPage = new Set();
     const shown = [];
     let hiddenInARow = 0;
     let breather = 0;
 
-    return videos.map((video) => {
-      const channel = channelKey(video.channel);
-      const topics = video.isList ? new Map() : topicsOf(video, settings);
-      const entry = { channels: new Set(channel ? [channel] : []), topics: new Set(topics.keys()) };
+    // Without knowing which channels you watch, every video would look new.
+    const mixing = settings.mixNew && settings.tidy !== false && discover?.familiar.size > 0;
+    const spare = mixing ? discover.pool.map((video) => ({ video, ...details(video) })) : [];
+    let total = 0;
+    let fresh = 0;
 
+    return videos.map((video) => {
+      const { channel, topics, entry } = details(video);
       let verdict = judge(video, entry, topics, channel);
       onPage.add(video.id);
 
-      if (verdict.hide && breather > 0) {
+      if (mixing) {
+        const isNew = !verdict.hide && channel && !discover.familiar.has(channel);
+        const wanted = !isNew && fresh + 1 <= (settings.newPercent / 100) * (total + 1);
+        const at = wanted ? spare.findIndex((s) => !judge(s.video, s.entry, s.topics, s.channel).hide) : -1;
+        if (at >= 0) {
+          const [pick] = spare.splice(at, 1);
+          onPage.add(pick.video.id);
+          shown.push(pick.entry);
+          hiddenInARow = 0;
+          total++;
+          fresh++;
+          return { ...(verdict.hide ? verdict : { reason: 'mix', detail: '' }), hide: true, swap: pick.video };
+        }
+        if (isNew) fresh++;
+      }
+
+      if (verdict.hide && !ALWAYS_HIDE.has(verdict.reason) && breather > 0) {
         breather--;
         verdict = { hide: false, reason: 'breather', detail: '' };
       }
@@ -341,14 +408,24 @@
         }
       } else {
         hiddenInARow = 0;
+        total++;
         shown.push(entry);
       }
       return verdict;
     });
 
+    function details(video) {
+      const channel = channelKey(video.channel);
+      const topics = video.isList ? new Map() : topicsOf(video, settings);
+      return { channel, topics, entry: { channels: new Set(channel ? [channel] : []), topics: new Set(topics.keys()) } };
+    }
+
     function judge(video, entry, topics, channel) {
       const hide = (reason, detail) => ({ hide: true, reason, detail });
 
+      if (hiddenChannels.has(channel)) return hide('blocked', video.channel);
+      if (settings.liveTab && video.live) return hide('live', '');
+      if (settings.tidy === false) return { hide: false, reason: '', detail: '' };
       if (settings.hideWatched && !video.isList) {
         const percent = Math.max(video.progress || 0, history.watched[video.id]?.[0] || 0);
         if (percent >= settings.watchedPercent) return hide('watched', `${Math.round(percent)}%`);
@@ -357,8 +434,8 @@
       if (alwaysShow.has(channel)) return { hide: false, reason: '', detail: '' };
 
       if (settings.hideSeen) {
-        const [count, last] = history.seen[video.id] || [0, 0];
-        if (count >= settings.seenLimit && now - last < settings.seenForgetDays * DAY) return hide('seen', `${count}`);
+        const [count, last, interest = IGNORED] = history.seen[video.id] || [0, 0];
+        if (count >= seenLimitFor(interest, settings) && now - last < settings.seenForgetDays * DAY) return hide('seen', `${count}`);
       }
       const recent = shown.slice(Math.max(0, shown.length - (settings.windowSize - 1)));
       if (settings.limitChannels && overLimit(recent, 'channels', entry.channels, settings.channelMax)) {
@@ -375,6 +452,9 @@
   function describe(verdict) {
     switch (verdict.reason) {
       case 'watched': return `Watched ${verdict.detail}`;
+      case 'blocked': return `You hid ${verdict.detail}`;
+      case 'live': return 'In the Live tab';
+      case 'mix': return 'Swapped for a channel that is new to you';
       case 'duplicate': return 'Already on this page';
       case 'seen': return `Shown to you ${verdict.detail} times`;
       case 'channel': return `Enough from ${verdict.detail}`;
@@ -393,7 +473,7 @@
 
   const api = {
     DEFAULTS, RANGES, DECIMALS, SHORTCUTS, keyName, normalizeSettings, parseTopicGroups, formatTopicGroups,
-    topicsOf, planFeed, describe, pruneHistory,
+    topicsOf, planFeed, describe, pruneHistory, channelKey, isHiddenChannel, HOVERED, CLICKED, ALWAYS_HIDE,
   };
   root.BetterYT = Object.assign(root.BetterYT || {}, { core: api });
   if (typeof module !== 'undefined') module.exports = api;
